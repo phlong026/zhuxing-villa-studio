@@ -1,4 +1,5 @@
 """End-to-end tests of the local, raster-only recognition CLI."""
+from io import BytesIO
 from pathlib import Path
 import json
 import subprocess
@@ -6,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 
 ENTRY = Path(__file__).resolve().parents[1] / "recognize.py"
@@ -97,7 +98,9 @@ class RecognizerTest(unittest.TestCase):
         with Image.open(ENTRY.parents[1] / "reference" / "example-input.jpg") as sample:
             spec, report = self.run_plan(sample, "--width", "12340")
         self.assertGreaterEqual(report["walls"], 15)
-        self.assertGreaterEqual(report["doors"], 4)
+        # The corridor below two T junctions is open. Do not duplicate the
+        # neighbouring door by extending either partition through it.
+        self.assertEqual(report["doors"], 8)
         self.assertGreaterEqual(report["windows"], 5)
         # This particular reference has no intentional free-standing walls.
         loose = []
@@ -152,6 +155,96 @@ class RecognizerTest(unittest.TestCase):
         self.assertEqual(len(top["openings"]), 2)
         for hole in top["openings"]:
             self.assertFalse(hole["from"] < 3110 < hole["to"])
+
+    def test_margin_annotation_does_not_change_calibration(self):
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        # A detached annotation, closer to the page edge than the outer wall.
+        pen.rectangle((12, 362, 44, 390), fill="#454545")
+        spec, _ = self.run_plan(image, "--width", "10800")
+        self.assertAlmostEqual(spec["underlay"]["mmPerPx"], 15, delta=.05)
+        self.assertAlmostEqual(spec["underlay"]["x"], -1200, delta=20)
+
+    def test_long_freestanding_partition_is_not_furniture(self):
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        pen.rectangle((411, 401, 760, 408), fill="black")
+        spec, _ = self.run_plan(image, "--width", "10800")
+        self.assertTrue(any(5300 <= wall["a"][1] <= 5500 and wall["a"][1] == wall["b"][1]
+                            and wall["b"][0]-wall["a"][0] >= 5100 for wall in spec["walls"]))
+
+    def test_uniform_coloured_walls(self):
+        for colour in ("#263d8c", "#72361f"):
+            with self.subTest(colour=colour):
+                image = ImageOps.colorize(plan().convert("L"), colour, "white")
+                _, report = self.run_plan(image, "--width", "10800")
+                self.assertEqual((report["walls"], report["doors"], report["windows"]), (5, 2, 1))
+
+    def test_dashed_rail_between_junctions(self):
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        pen.rectangle((80, 354, 379, 361), fill="#282828")
+        pen.rectangle((380, 354, 783, 361), fill="#939393")
+        for x in range(380, 780, 11):
+            pen.line((x, 358, x + 5, 358), fill="#737373")
+        spec, _ = self.run_plan(image, "--width", "10800")
+        openings = [o for w in spec["walls"] for o in w["openings"] if o["type"] == "hole"]
+        self.assertEqual(len(openings), 1)
+        self.assertAlmostEqual(openings[0]["from"], 4425, delta=100)
+        self.assertAlmostEqual(openings[0]["to"], 10680, delta=140)
+
+    def test_wide_window_is_not_a_garage(self):
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        pen.rectangle((120, 45, 350, 60), fill="white")
+        for y in (46, 53, 59):
+            pen.line((120, y, 350, y), fill="#777")
+        _, report = self.run_plan(image, "--width", "10800")
+        self.assertEqual((report["doors"], report["windows"]), (2, 1))
+
+    def test_compressed_villa_uses_walls_for_scale_and_keeps_short_piers(self):
+        jpeg = BytesIO()
+        with Image.open(ENTRY.parent / "villa.png") as image:
+            image.thumbnail((1080, 1080))
+            image.convert("RGB").save(jpeg, format="JPEG", quality=78)
+        with Image.open(jpeg) as image:
+            spec, _ = self.run_plan(image, "--width", "21040")
+        self.assertAlmostEqual(spec["underlay"]["mmPerPx"], 27.1, delta=.5)
+        self.assertTrue(any(w["a"][1] == w["b"][1] and 2450 < w["a"][1] < 2900
+                            and any(o["type"] == "door" for o in w["openings"])
+                            for w in spec["walls"]))
+
+    def test_low_resolution_notices_and_scale(self):
+        with Image.open(ENTRY.parent / "villa.png") as image:
+            image.thumbnail((800, 800))
+            spec, report = self.run_plan(image, "--width", "21040")
+        self.assertTrue(any("分辨率" in w for w in report["warnings"]))
+        self.assertAlmostEqual(spec["underlay"]["mmPerPx"], 36.7, delta=.7)
+        self.assertGreaterEqual(report["windows"], 6)
+
+    def test_grayscale_villa_keeps_glazing(self):
+        with Image.open(ENTRY.parent / "villa.png") as image:
+            image.thumbnail((3600, 3600))
+            spec, report = self.run_plan(image.convert("L"), "--width", "21040")
+        self.assertGreaterEqual(report["windows"], 7)
+        self.assertEqual(sum(o["type"] == "garage" for w in spec["walls"] for o in w["openings"]), 1)
+
+    def test_furnished_villa(self):
+        with Image.open(ENTRY.parent / "villa.png") as image:
+            image.thumbnail((3600, 3600))
+            spec, _ = self.run_plan(image, "--width", "21040")
+        openings = [o for w in spec["walls"] for o in w["openings"]]
+        types = [o["type"] for o in openings]
+        east = [w for w in spec["walls"] if w["a"][0] == w["b"][0] and w["a"][0] > 20000]
+        windows = [o for w in east for o in w["openings"] if o["type"] == "window"]
+        # A translucent bathroom label covers the masonry before the window.
+        self.assertAlmostEqual(windows[1]["from"], 7520, delta=170)
+        self.assertIn("garage", types)
+        self.assertIn("unequal", types)
+        self.assertGreaterEqual(types.count("sliding"), 2)
+        self.assertEqual(types.count("door"), 5)
+        self.assertTrue(all(640 <= o["to"] - o["from"] <= 1050 for o in openings
+                            if o["type"] == "door"))
 
     def test_blank_is_not_a_plan(self):
         self.run_plan(Image.new("RGB", (640, 480), "white"), error=True)
