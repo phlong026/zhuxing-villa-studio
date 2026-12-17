@@ -1,11 +1,11 @@
 :root{--accent:#146552;--accent-soft:#e1f2ec;--text:#203332;--muted:#697976;--line:#dde5e3}
-#schemeBtn,#quoteBtn,#layerSeg,#toolHint,#leftToggle,#leftPanel>.tabs,.lw-grip.l,.edge-tog.l,#lockBtn,#mepBtn,#smartBtn,#renderBtn,#panoBtn,#calBtn,#rmUl,.app>header>.sep,
+#schemeBtn,#quoteBtn,#layerSeg,#toolHint,#leftToggle,#leftPanel>.tabs [data-tab="mep"],.lw-grip.l,.edge-tog.l,#lockBtn,#mepBtn,#smartBtn,#renderBtn,#panoBtn,#calBtn,#rmUl,.app>header>.sep,
 #toolSeg [data-tool="opening"],#toolSeg [data-tool="elec"],#toolSeg [data-tool="free"],#toolSeg [data-tool="pipe"],#toolSeg [data-tool="comment"],
 #exportMenu .dropdown button:not([data-exp="layout"]):not([data-exp="3d"]):not([data-exp="colorplan"]):not([data-exp="dxf"]):not([data-exp="original"]),
 #leftPanel .sec:has([data-addf]),#leftPanel .sec:has(#phaseSeg),#leftPanel .sec:has([data-st]) .icongrid,
 #leftPanel .sec:has(#wallT) .toolgrid{display:none!important}
-#leftPanel,body.hide-left #leftPanel{display:none}
-body.show-tools #leftPanel{display:block!important;transform:none!important;width:225px!important}
+body:not(.show-tools) #leftPanel{display:none!important}
+body.show-tools:not(.studio-sizing) #leftPanel{display:flex!important;flex-direction:column;transform:none!important;width:225px!important}
 .app>header{height:54px;padding:0 18px;gap:9px;background:#fff;box-shadow:0 2px 8px #17322904}
 .app>header .seg{border-radius:8px;background:#f1f4f4;padding:3px;gap:2px}
 .app>header #toolSeg{background:none;border-left:1px solid var(--line);border-radius:0;padding-left:10px}

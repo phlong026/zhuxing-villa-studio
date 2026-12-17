@@ -11,7 +11,9 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.onclick = action;
     return btn;
   }
+  const planTab = () => $('#leftPanel [data-tab="plan"]:not(.on)')?.click();
   const insert = kind => {
+    planTab();
     const choice = $('#leftPanel [data-op="'+kind+'"]');
     if (choice) choice.click();
   };
@@ -20,6 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
   nativeOpening.after(door,win);
   const compare = control("compare","对照底图",'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',()=>{
     if ($("#stage").dataset.view==="3d") $('#viewSeg [data-view="split"]').click();
+    planTab();
     $("#ulVis")?.click();
     sync();
   });
@@ -75,8 +78,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const active = $("#leftPanel [data-op].on")?.dataset.op;
     door.classList.toggle("on", active==="door");
     win.classList.toggle("on", active==="window");
-    compare.disabled = !$("#ulVis");
-    const reviewing=!!$("#ulVis")?.checked;
+    // The furniture library replaces the plan tab, including its underlay checkbox.
+    const visibility = $("#ulVis");
+    if (visibility || $("#leftPanel [data-tab=plan].on")) compare.disabled = !visibility;
+    const reviewing = visibility ? visibility.checked : !compare.disabled && compare.classList.contains("on");
     compare.classList.toggle("on",reviewing);
     compare.setAttribute("aria-pressed",reviewing);
     pane.classList.toggle("reviewing",reviewing);

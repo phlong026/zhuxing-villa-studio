@@ -5,6 +5,8 @@ Keep the original asset intact. Patch only its JS module, never the uploaded pre
 
 from hashlib import sha256
 
+from selection3d import adapt_selection
+
 _MODULE = '<script type="module" crossorigin>'
 _MODULE_SHA256 = "f7c91cd1aba49bd6fb0f7a6e23ce29ba1ee8293edc9af8abd256aaac29cb3ab6"
 
@@ -174,7 +176,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
         "function jo(){if(Tn())return Ih();",
         _CAMERA + 'function jo(){if(Tn())return Ih();if(k.view==="split"&&!xs())return studioCamera(k.geo.bounds);',
     )
-    js = _comparison(js)
+    js = adapt_selection(_comparison(js))
     js = js.replace("open:!0,walls:!0,rooms:!0", "open:!0,walls:!1,rooms:!1")
     js = js.replace("function GS(){", _CHECKS+"function GS(){")
     js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioGaps(t),ot()")
