@@ -121,6 +121,7 @@ window.studioSizing={
   cancel(){
     this.reset();
     studioSession=null;
+    Nt("select");
     studioFrame();
   }
 };

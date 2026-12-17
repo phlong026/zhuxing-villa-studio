@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.dispatchEvent(new Event("studio-refresh"));
   };
   $("#pane2d").append(gapBtn);
-  $("#pane3d").insertAdjacentHTML("beforeend",'<div class="model-tag"><i></i> 3D 联动</div>');
+  $("#pane3d").insertAdjacentHTML("beforeend",'<div class="model-tag"><i></i> 3D 联动 · 点选构件可编辑</div>');
   $("#toolSeg [data-tool=demolish]").lastChild.textContent="删墙";
   $("#lookBtn").textContent="风格";
   $("#lightBtn").textContent="光照";
@@ -110,7 +110,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#lightBtn").classList.add("glass");
   const hint = document.createElement("span");
   hint.id = "editHint";
-  hint.textContent = "拖墙或沿墙移动门窗 · 选中后可改尺寸 · Esc 结束绘制";
+  hint.textContent = "两侧均可选中和拖动 · 拖蓝点改尺寸 · Esc 取消";
   $("#stSave").before(hint);
   document.querySelector('[data-act="exportJson"]').textContent="备份方案 (.json)";
   document.querySelector('[data-act="importJson"]').textContent="打开方案备份…";

@@ -6,6 +6,7 @@ Keep the original asset intact. Patch only its JS module, never the uploaded pre
 from hashlib import sha256
 from pathlib import Path
 
+from pick3d import adapt_pick
 from selection3d import adapt_selection
 
 _MODULE = '<script type="module" crossorigin>'
@@ -22,6 +23,9 @@ def _camera(js: str) -> str:
             'if(!xs()&&(!ot()||k.view==="split"))return studioCamera(k.geo.bounds);',
         'const t=Tn()&&!he.active,e=t?dh:':
             'const t=(studioTop||Tn())&&!he.active,e=t?dh:',
+        # Leaving walk mode interpolates the FOV without an orbit event.
+        'lt.updateProjectionMatrix()),zt.enableRotate=!t':
+            'lt.updateProjectionMatrix(),studioProjectHandles()),zt.enableRotate=!t',
         'zt.maxDistance=t?3e3:ot()?120:70':
             'zt.maxDistance=t?3e3:Math.max(ot()?120:70,zt.studioMaxDistance||0)',
         'kt.fog.near=l?1e4:45,kt.fog.far=l?2e4:100':
@@ -29,7 +33,7 @@ def _camera(js: str) -> str:
         'function Vp(t){if(he.active||ys)return;':
             'function Vp(t){if(he.active||ys)return;if(studioTop&&!Tn())studioSetCamera("bird");',
         'document.querySelectorAll("#camSeg button").forEach(t=>t.classList.toggle("on",t.dataset.cam===(he.active?"fp":"bird")))':
-            'studioSyncCamera()',
+            '(studioSyncCamera(),studioSyncEdit3D())',
         # Leave the 3D camera alone behind the single-floor 2D canvas. The
         # native animation fits a top-down pose while the pane is still wide.
         'k.transitioning=!0,e==="2d"': 'k.transitioning=!0,e==="2d"&&ot()',
@@ -57,6 +61,7 @@ _START = """
 requestAnimationFrame(()=>{
   try {
     qT();
+    studioBindEdit3D();
     zt.addEventListener("start",()=>{studioManual=true;});
     k.view="split";
     Vo(jo());
@@ -192,17 +197,24 @@ def adapt(html: str, *, debug: bool = False) -> str:
     )
     js = js.replace("opacity:.5,visible:!1,locked:!0", "opacity:.38,visible:!1,locked:!0")
     js = _camera(js)
-    js = adapt_selection(_comparison(js))
+    js = adapt_pick(adapt_selection(_comparison(js)))
+    down = 'if(t.target!==ln||ys)return;'
+    if js.count(down) != 1:
+        raise ValueError("上游三维手势适配点发生变化")
+    js = js.replace(down, down + 'if(studioBegin3D(t))return;')
+    js = js.replace('ln.style.cursor=ef(t,he.active)?',
+                    'ln.style.cursor=(studioEditable3D()?studioPick3D(t):ef(t,he.active))?')
     # The same geometry is used for edits, previews and checks on the real plan.
-    sizing = "\n".join(Path(__file__).with_name(name).read_text(encoding="utf-8")
-                       for name in ("sizing-openings.js", "sizing.js", "sizing-editor.js"))
-    js = js.replace("function GS(){", sizing+"\nfunction GS(){")
-    js = js.replace("function au(t){", "function au(t){if(studioSession)return false;")
+    modules = ("sizing-openings.js", "sizing.js", "sizing-editor.js",
+               "transform3d.js", "edit3d-bar.js", "edit3d.js")
+    controls = "\n".join(Path(__file__).with_name(name).read_text(encoding="utf-8") for name in modules)
+    js = js.replace("function GS(){", controls+"\nfunction GS(){")
+    js = js.replace("function au(t){", "function au(t){if(studioSession||studioDrag3D)return false;")
     js = js.replace("function Le(){", "function Le(){if(studioSession||studioGuardLocks())return;")
     js = js.replace("function sT(t,e){", "function sT(t,e){if(studioWallLength(t,e))return;")
     js = js.replace("open:!0,walls:!0,rooms:!0", "open:!0,walls:!1,rooms:!1")
     js = js.replace("function GS(){", _CHECKS+"function GS(){")
-    js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioHighlightRooms(t),studioGaps(t),ot()")
+    js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioHighlightRooms(t),studioHighlightOpening(t),studioGaps(t),ot()")
     start = js.index("const f4=location.hash.slice(1);")
     end = js.index('ye("#schemeBtn").onclick', start)
     js = js[:start] + _START + js[end:]
@@ -213,5 +225,6 @@ def adapt(html: str, *, debug: bool = False) -> str:
         '<path d="M3 3h18v18H3zM3 12h11M14 3v18"/></svg>正俯视</button>'
         '<button data-cam="fp">', 1)
     if debug:
+        js = js.replace('window.__designer={', 'window.__designer={studioPick3D,')
         js = js.replace('location.search.includes("debug")&&(window.__designer=', 'true&&(window.__designer=')
     return before + _MODULE + js + "</script>" + after

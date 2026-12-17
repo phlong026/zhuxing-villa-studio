@@ -1,0 +1,54 @@
+#pane3d:has(#studioEditBar:not([hidden])) .model-tag, #studioEditBar[hidden] { display:none }
+#studioEditBar {
+  position:absolute; z-index:3; bottom:10px; left:50%; transform:translateX(-50%);
+  width:min(360px,calc(100% - 20px)); container-type:inline-size;
+  padding:7px 11px 10px; border:1px solid #d6e1df; border-radius:12px;
+  background:#fffffffa; color:var(--text); font-size:12px;
+  box-shadow:0 3px 16px #153d3517;
+}
+#studioEditBar[data-kind="wall"] { width:min(380px,calc(100% - 20px)) }
+#studioEditBar[data-kind="opening"] { width:min(470px,calc(100% - 20px)) }
+#studioEditBar[data-kind="furn"] { width:min(540px,calc(100% - 20px)) }
+.edit3d-head { display:flex; align-items:center; gap:9px; margin-bottom:4px }
+.edit3d-head strong { font-size:13px; color:var(--accent); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.edit3d-head span { color:#596e6b; font-size:11px; white-space:nowrap }
+.edit3d-head button {
+  margin-left:auto; flex:none; border:0; border-radius:6px; background:transparent;
+  color:#536a66; font:18px/22px system-ui; width:24px; padding:0; cursor:pointer;
+}
+.edit3d-head button:hover { color:var(--accent); background:var(--accent-soft) }
+.edit3d-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+#studioEditBar[data-kind="opening"] .edit3d-fields { grid-template-columns:repeat(4,minmax(0,1fr)) }
+#studioEditBar[data-kind="furn"] .edit3d-fields { grid-template-columns:repeat(5,minmax(0,1fr)) }
+.edit3d-fields label { position:relative; display:grid; gap:2px; color:#526561; font-size:11px; line-height:15px }
+.edit3d-fields input {
+  width:100%; min-width:0; height:28px; appearance:textfield; border:1px solid #d6e1df;
+  border-radius:6px; background:#f7faf9; padding:0 27px 0 6px; font:inherit; font-size:13px;
+  font-variant-numeric:tabular-nums; color:var(--text);
+}
+.edit3d-fields input::-webkit-inner-spin-button, .edit3d-fields input::-webkit-outer-spin-button { appearance:none; margin:0 }
+.edit3d-fields input:focus { background:white; border-color:#1870da; outline:2px solid #1684ff26 }
+.edit3d-fields small { position:absolute; right:6px; bottom:7px; color:#607571; font-size:10px; pointer-events:none }
+#studioEditBar [role="alert"] { margin-top:5px; color:#ac3c29; overflow-wrap:anywhere }
+@container (max-width:450px) {
+  #studioEditBar[data-kind="furn"] .edit3d-fields { grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px }
+  #studioEditBar[data-kind="furn"] label { grid-column:span 2 }
+  #studioEditBar[data-kind="furn"] label:nth-child(n+4) { grid-column:span 3 }
+}
+@container (max-width:360px) {
+  #studioEditBar[data-kind="opening"] .edit3d-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container (max-width:270px) {
+  .edit3d-head { gap:4px }
+  .edit3d-head span { white-space:normal; line-height:14px }
+  .edit3d-fields small { bottom:auto; top:0; right:2px }
+  .edit3d-fields input { padding-right:4px }
+}
+.studio-handle {
+  position:absolute; z-index:2; transform:translate(-50%,-50%); width:13px; height:13px;
+  border:2px solid white; border-radius:50%; background:#0569ef; cursor:grab;
+  box-shadow:0 0 0 1px #045ac7,0 2px 6px #09357055; touch-action:none
+}
+.studio-handle::after { content:""; position:absolute; inset:-5px }
+.studio-handle:hover { background:#074da7; box-shadow:0 0 0 4px #1684ff40 }
+.studio-sizing .studio-handle,.studio-sizing #studioEditBar { display:none }

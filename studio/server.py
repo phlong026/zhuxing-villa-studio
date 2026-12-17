@@ -87,7 +87,7 @@ def build(folder, spec, report, debug):
         command.append("--detail-underlay")
     subprocess.run(command, capture_output=True, check=True, timeout=15)
     html = adapt(target.read_text(encoding="utf-8"), debug=debug)
-    css = "\n".join((STUDIO / file).read_text(encoding="utf-8") for file in ("editor.css", "sizing.css"))
+    css = "\n".join((STUDIO / file).read_text(encoding="utf-8") for file in ("editor.css", "sizing.css", "edit3d.css"))
     js = "\n".join((STUDIO / file).read_text(encoding="utf-8") for file in ("toolbar.js", "sizing-panel.js"))
     html = html.replace("</head>", "<style>" + css + "</style></head>", 1)
     html = html.replace("</body>\n</html>", "<script>" + js + "</script></body>\n</html>")

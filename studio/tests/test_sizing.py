@@ -23,7 +23,7 @@ class Sizing(unittest.TestCase):
         import server
         page = server.example(False)["editor"]
         for token in ('id="sizingPanel"', 'id="sizingBtn"', 'window.studioSizing', 'function studioSizingSolve(',
-                      'function studioFitOpenings(', 'function studioGuardLocks(', 'if(studioSession)return',
+                      'function studioFitOpenings(', 'function studioGuardLocks(', 'if(studioSession||studioDrag3D)return',
                       'function sT(t,e){if(studioWallLength(t,e))return;'):
             self.assertTrue(token in page, token)
 

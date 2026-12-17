@@ -148,6 +148,26 @@ function studioCheckLocks(locks,rooms) {
   }
 }
 
+// Direct wall moves and dimension edits must enforce identical opening,
+// room-boundary and lock checks before a preview can enter the editor.
+function studioRebuildWalls(base,plan,original=studioSizingState(base)) {
+  const rough=K1(plan);
+  if (rough.bounds.w>60000 || rough.bounds.h>60000 || rough.bounds.w*rough.bounds.h>1500000000) {
+    throw Error("调整后的平面超出工作台可处理范围，请减小尺寸。");
+  }
+  studioFitOpenings(plan,base.geo,rough,new Set());
+  const geo=K1(plan),rooms=Fm(plan,geo);
+  studioCheckLocks(plan.studioLocks || [],rooms);
+  const state=studioSizingState({plan,geo,rooms});
+  const next=new Map(state.rooms.map(r=>[r.id,r]));
+  const labels=new Map(rooms.regions.map(region=>[region.key,region.labels.map(label=>label.id)]));
+  const lostLabel=base.rooms.regions.some(region=>region.labels.some(label=>!labels.get(region.key)?.includes(label.id)));
+  if (lostLabel || state.rooms.length!==original.rooms.length || original.rooms.some(r=>!next.has(r.id))) {
+    throw Error("调整会改变房间围合或房名归属。请检查墙端，或减小调整幅度。");
+  }
+  return {plan,geo,rooms,state,next};
+}
+
 function studioSizingSolve(base,request) {
   const original=studioSizingState(base);
   if (!base.geo.active.length) throw Error("请先导入或绘制墙体。");
@@ -185,20 +205,7 @@ function studioSizingSolve(base,request) {
       item.y1=y(item.y1); item.y2=y(item.y2);
     }
   }
-  const rough=K1(plan);
-  if (rough.bounds.w>60000 || rough.bounds.h>60000 || rough.bounds.w*rough.bounds.h>1500000000) {
-    throw Error("调整后的平面超出工作台可处理范围，请减小尺寸。");
-  }
-  studioFitOpenings(plan,base.geo,rough,new Set());
-  const geo=K1(plan),rooms=Fm(plan,geo);
-  studioCheckLocks(plan.studioLocks,rooms);
-  const state=studioSizingState({plan,geo,rooms});
-  const next=new Map(state.rooms.map(r=>[r.id,r]));
-  const labels=new Map(rooms.regions.map(region=>[region.key,region.labels.map(label=>label.id)]));
-  const lostLabel=base.rooms.regions.some(region=>region.labels.some(label=>!labels.get(region.key)?.includes(label.id)));
-  if (lostLabel || state.rooms.length!==original.rooms.length || original.rooms.some(r=>!next.has(r.id))) {
-    throw Error("调整会改变房间围合或房名归属。请检查墙端，或减小调整幅度。");
-  }
+  const {geo,rooms,state,next}=studioRebuildWalls(base,plan,original);
   const result=request.mode==="room"?next.get(request.roomId):state;
   if (request.mode==="wall") {
     const wall=geo.walls.get(request.wallId);
