@@ -148,3 +148,85 @@ key=hB(); J.floors[0].plan.voids[0].x=500; assert.notEqual(hB(),key);
 """
         subprocess.run(["node"], input=preamble + handlers + signature + cases,
                        text=True, check=True, timeout=10)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_villa_camera_presets_and_projected_extents(self):
+        start = self.html.index('function studioCamera(')
+        code = self.html[start:self.html.index('function jo()', start)]
+        checks = """
+const assert=require('node:assert/strict');
+const zt={}, lt={aspect:.85,fov:45};
+const bounds={w:20994.5,h:11227},Ll=()=>({}),lS=()=>({lo:0,hi:3.35}),ot=()=>false;
+for(const aspect of [.53,.85,1.8]){
+  lt.aspect=aspect;
+  const {p,t,r}=studioCamera(bounds);
+  assert.ok(Math.abs((90-p*180/Math.PI)-38)<.001, 'default elevation must be 38 degrees');
+  assert.ok(Math.abs(t)>.5, "view needs a clear diagonal");
+  for(const x of [-10.49725,10.49725])for(const y of [-1.675,1.675])for(const z of [-5.6135,5.6135]){
+    const depth=r-y*Math.cos(p)-(x*Math.sin(t)+z*Math.cos(t))*Math.sin(p);
+    const half=depth*Math.tan(Math.PI/8);
+    assert.ok(Math.abs(x*Math.cos(t)-z*Math.sin(t))<half*aspect);
+    assert.ok(Math.abs(y*Math.sin(p)-(x*Math.sin(t)+z*Math.cos(t))*Math.cos(p))<half);
+  }
+}
+"""
+        subprocess.run(["node"],input=code+checks,text=True,check=True,timeout=5)
+
+    def test_top_view_is_independent_from_colorplan(self):
+        self.assertTrue('data-cam="top"' in self.html)
+        self.assertTrue('正俯视' in self.html)
+        self.assertTrue('studioTop' in self.html)
+        self.assertTrue('function jo(){if(Tn())return Ih();' in self.html)
+        self.assertFalse('n==="diorama"&&e==="real"&&!he.active&&!tc()&&Yi(Nh(),1100)' in self.html)
+        self.assertFalse('Vo(s==="diorama"?Nh():jo())' in self.html)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_camera_controls_switch_and_reset_without_editing(self):
+        code = self.html[self.html.index("let studioTop="):self.html.index("function Qu(")]
+        setup = """
+const assert=require('node:assert/strict');
+const L0=true, he={active:false},lt={fov:45,aspect:.8}, zt={enableDamping:true,update(){}};
+const k={geo:{bounds:{w:20994.5,h:11227}},view:"split",plan:{look:{style:"real"}}};
+const Tn=()=>k.plan.look.style==="colorplan",xs=()=>false,ot=()=>false,tc=()=>false;
+const Ll=()=>({}),lS=()=>({lo:0,hi:3.35}),Ih=()=>({r:350,p:.0006,t:0});
+const buttons=["bird","top","fp"].map(cam=>({dataset:{cam},classList:{toggle(){}},
+  setAttribute(key,value){this[key]=value}}));
+const document={querySelectorAll(){return buttons}}, reset={},ye=()=>reset;
+let pose;
+const studioSession=null;
+let moving=true, frame;
+const Hs={getAnimations:()=>moving?[{transitionProperty:"width"}]:[]};
+function requestAnimationFrame(action){frame=action}
+function R3(){lt.aspect=.6}
+function Vo(target){pose=target}
+function Il(){} function Va(){} function w0(){}
+function Vp(){he.active=true;studioSyncCamera()}
+function _o(){he.active=false}
+"""
+        checks = """
+const selected=()=>buttons.filter(b=>b['aria-pressed']==="true").map(b=>b.dataset.cam);
+const plain=JSON.stringify(k.plan);
+studioBindCamera();
+assert.deepEqual(selected(),['bird']);
+buttons[1].onclick();assert.deepEqual(selected(),['top']);
+assert.equal(pose.p,0);assert.equal(pose.t,0);
+buttons[0].onclick();assert.deepEqual(selected(),['bird']);
+assert.ok(Math.abs(90-pose.p*180/Math.PI-38)<.001);
+buttons[2].onclick();assert.deepEqual(selected(),['fp']);
+buttons[1].onclick();assert.deepEqual(selected(),['top']);
+reset.onclick();assert.deepEqual(selected(),['bird']);
+assert.ok(Math.abs(90-pose.p*180/Math.PI-38)<.001);
+const oldDistance=pose.r;
+studioLayoutReady();
+assert.equal(pose.r,oldDistance,'do not fit against the intermediate pane width');
+moving=false;
+frame();
+assert.ok(pose.r>oldDistance, 'refit a preset to the narrower split pane');
+studioManual=true;
+pose={p:.82,t:-.74,r:24};
+studioLayoutReady();
+assert.deepEqual(pose,{p:.82,t:-.74,r:24},'a user-chosen camera must not be refitted');
+assert.equal(zt.enableDamping,true);
+assert.equal(JSON.stringify(k.plan),plain);
+"""
+        subprocess.run(["node"],input=setup+code+checks,text=True,check=True,timeout=5)

@@ -48,3 +48,33 @@ assert.equal(status,191.70);
 assert.equal(event,'change');
 """
         subprocess.run(["node"], input=script, text=True, check=True, timeout=4)
+
+    def test_resize_preview_does_not_move_the_camera(self):
+        source=(STUDIO/'sizing-editor.js').read_text()
+        frame=source[source.index("function studioFrame("):source.index("function studioShowPreview(")]
+        fixture="""
+const assert=require('node:assert/strict');
+let pose={pitch:41,yaw:-52,zoom:1.8}, redraw=0;
+const Re={}, L0=true,k={view:"split"},he={active:false};
+function requestAnimationFrame(fn){fn()}
+function jS(){} function Ni(){} function ct(){redraw++}
+function Vo(next){pose=next} function jo(){return {pitch:59,yaw:-19,zoom:1}}
+studioFrame();
+assert.deepEqual(pose,{pitch:41,yaw:-52,zoom:1.8});
+assert.equal(redraw,1);
+"""
+        subprocess.run(["node"],input=frame+fixture,text=True,check=True,timeout=5)
+
+    def test_opening_dimensions_keeps_walk_mode(self):
+        script=(STUDIO/"sizing-editor.js").read_text()
+        script=script[:script.index('document.addEventListener("keydown"')]
+        fixture="""
+const assert=require('node:assert/strict');
+const he={active:true},k={geo:{active:[{}]},plan:{phase:'original'},sel:{},saved:true,view:'split'};
+function ot(){return false}
+function _o(){he.active=false}
+function q0(){} function requestAnimationFrame(){} function studioSizingState(){return {}}
+window.studioSizing.start();
+assert(he.active,'opening the panel must not exit a walkthrough');
+"""
+        subprocess.run(["node"],input="const window={};\n"+script+fixture,text=True,check=True,timeout=4)

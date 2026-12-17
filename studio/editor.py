@@ -11,28 +11,45 @@ from selection3d import adapt_selection
 _MODULE = '<script type="module" crossorigin>'
 _MODULE_SHA256 = "f7c91cd1aba49bd6fb0f7a6e23ce29ba1ee8293edc9af8abd256aaac29cb3ab6"
 
-# Fitting against the actual half-width viewport avoids cutting off external walls.
-# Use the same target/angles as OrbitControls and project the eight box corners.
-_CAMERA = """
-function studioCamera(bounds) {
-  const {lo,hi}=lS(), target=Ll();
-  target.y=(lo+hi)/2;
-  const p=ot() ? 0.88 : 0.54, t=-0.34;
-  const slope=Math.tan(lt.fov*Math.PI/360);
-  let r=3;
-  for (const x of [-bounds.w/2000,bounds.w/2000])
-    for (const y of [lo-target.y,hi-target.y])
-      for (const z of [-bounds.h/2000,bounds.h/2000]) {
-        const lateral=x*Math.cos(t)-z*Math.sin(t);
-        const along=x*Math.sin(t)+z*Math.cos(t);
-        const up=y*Math.sin(p)-along*Math.cos(p);
-        const depth=y*Math.cos(p)+along*Math.sin(p);
-        r=Math.max(r,depth+1.12*Math.max(Math.abs(up),Math.abs(lateral)/lt.aspect)/slope);
-      }
-  zt.maxDistance=Math.max(70,r*1.2);
-  return {target,r,p,t};
-}
-"""
+
+def _camera(js: str) -> str:
+    controls = Path(__file__).with_name("camera.js").read_text(encoding="utf-8")
+    # Reuse the overhead projection and pan controls only. The color-plan
+    # rendering path changes wall heights, materials and opening visibility.
+    hooks = {
+        'function jo(){if(Tn())return Ih();':
+            controls + 'function jo(){if(Tn())return Ih();if(studioTop)return {...Ih(),p:0};'
+            'if(!xs()&&(!ot()||k.view==="split"))return studioCamera(k.geo.bounds);',
+        'const t=Tn()&&!he.active,e=t?dh:':
+            'const t=(studioTop||Tn())&&!he.active,e=t?dh:',
+        'zt.maxDistance=t?3e3:ot()?120:70':
+            'zt.maxDistance=t?3e3:Math.max(ot()?120:70,zt.studioMaxDistance||0)',
+        'kt.fog.near=l?1e4:45,kt.fog.far=l?2e4:100':
+            'kt.fog.near=l||studioTop?1e4:45,kt.fog.far=l||studioTop?2e4:100',
+        'function Vp(t){if(he.active||ys)return;':
+            'function Vp(t){if(he.active||ys)return;if(studioTop&&!Tn())studioSetCamera("bird");',
+        'document.querySelectorAll("#camSeg button").forEach(t=>t.classList.toggle("on",t.dataset.cam===(he.active?"fp":"bird")))':
+            'studioSyncCamera()',
+        # Leave the 3D camera alone behind the single-floor 2D canvas. The
+        # native animation fits a top-down pose while the pane is still wide.
+        'k.transitioning=!0,e==="2d"': 'k.transitioning=!0,e==="2d"&&ot()',
+        'if(e==="3d"){const o={...Re}': 'if(e==="3d"&&ot()){const o={...Re}',
+        'setTimeout(()=>{k.transitioning=!1},700)': 'setTimeout(studioLayoutReady,700)',
+        # Changing materials must not move the camera to the native 79° preset.
+        ',n==="diorama"&&e==="real"&&!he.active&&!tc()&&Yi(Nh(),1100)': '',
+        'Vo(s==="diorama"?Nh():jo())': 'Vo(jo())',
+        'ye("#lookPose").onclick=()=>{!L0||tc()||(he.active&&_o(!0),Yi(Nh(),1100))}':
+            'ye("#lookPose").onclick=()=>studioSetCamera("top")',
+    }
+    start = js.index('document.querySelectorAll("#camSeg button").forEach(t=>t.onclick')
+    end = js.index('ye("#undoBtn").onclick', start)
+    js = js[:start] + 'studioBindCamera();' + js[end:]
+    for original, replacement in hooks.items():
+        if js.count(original) != 1:
+            raise ValueError(f"上游相机适配点发生变化 {original}")
+        js = js.replace(original, replacement)
+    return js
+
 
 # The upstream 2D -> split transition animates for ~2s and discards pointer input
 # during the transition. Start with the final pane widths and fit both views once.
@@ -40,6 +57,7 @@ _START = """
 requestAnimationFrame(()=>{
   try {
     qT();
+    zt.addEventListener("start",()=>{studioManual=true;});
     k.view="split";
     Vo(jo());
   } catch (error) {
@@ -173,10 +191,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
         'JSON.stringify(J.floors.map(e=>[e.plan.height,e.plan.voids]))',
     )
     js = js.replace("opacity:.5,visible:!1,locked:!0", "opacity:.38,visible:!1,locked:!0")
-    js = js.replace(
-        "function jo(){if(Tn())return Ih();",
-        _CAMERA + 'function jo(){if(Tn())return Ih();if(k.view==="split"&&!xs())return studioCamera(k.geo.bounds);',
-    )
+    js = _camera(js)
     js = adapt_selection(_comparison(js))
     # The same geometry is used for edits, previews and checks on the real plan.
     sizing = "\n".join(Path(__file__).with_name(name).read_text(encoding="utf-8")
@@ -192,6 +207,11 @@ def adapt(html: str, *, debug: bool = False) -> str:
     end = js.index('ye("#schemeBtn").onclick', start)
     js = js[:start] + _START + js[end:]
     after = after.replace('id="stage" data-view="2d"', 'id="stage" data-view="split"')
+    after = after.replace(
+        '<button data-cam="fp">',
+        '<button data-cam="top"><svg class="i" viewBox="0 0 24 24">'
+        '<path d="M3 3h18v18H3zM3 12h11M14 3v18"/></svg>正俯视</button>'
+        '<button data-cam="fp">', 1)
     if debug:
         js = js.replace('location.search.includes("debug")&&(window.__designer=', 'true&&(window.__designer=')
     return before + _MODULE + js + "</script>" + after

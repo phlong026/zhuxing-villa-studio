@@ -10,12 +10,12 @@ function studioSwap(model) {
   k.rooms=model.rooms;
   O4=qw();
 }
+// Only fit the plan. The 3D camera stays where the user left it.
 function studioFrame() {
   requestAnimationFrame(()=>{
     jS();
     Ni();
     Re.base=Re.s;
-    if (L0 && k.view!=="2d" && !he.active) Vo(jo());
     ct();
   });
 }
@@ -80,7 +80,6 @@ window.studioSizing={
     if (ot()) throw Error("当前仅支持单层方案。请分别导入每层户型图。");
     if (k.plan.phase!=="original") throw Error("请先切换到原始结构阶段。");
     if (!k.saved) au(true);
-    if (he.active) _o(true);
     if (k.view!=="split" && L0) {
       k.view=A2.dataset.view="split";
       document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.view==="split"));
