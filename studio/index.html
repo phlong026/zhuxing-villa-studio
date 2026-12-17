@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>筑形 · 乡墅户型工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.3"/></symbol>
+  <symbol id="rotate" viewBox="0 0 24 24"><path d="M20 5v6h-6M20 11a8 8 0 1 0 0 4"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6q0 5 8 9 8-4 8-9V6zM8 12l3 3 5-6"/></symbol>
+</svg>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 36 36" role="img" aria-label="筑形"><rect width="36" height="36" rx="10" fill="#156656"/><path d="m7 16 11-9 11 9v12H7zM13 28V17l5-4 5 4v11M18 21v7" fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="1.8"/></svg>
+    <strong>筑形</strong>
+  </div>
+  <div class="title"><span id="title">乡墅户型工作台</span><span id="label" hidden></span></div>
+  <div class="actions">
+    <button id="guide" class="ghost">操作指南</button>
+    <button id="result" hidden>识别明细</button>
+    <button id="import" class="primary"><svg><use href="#upload"/></svg>导入户型图</button>
+  </div>
+</header>
+<main id="work">
+  <iframe id="editor" title="二维平面与三维模型编辑区" allow="fullscreen"></iframe>
+  <div id="loading"><div class="spinner"></div><span id="loadText">准备平面与三维视图…</span></div>
+</main>
+<dialog id="importDialog">
+  <div class="modal-header"><div><h1>导入户型图</h1><p>一张图识别一层，图纸包含多层时可在预览中框选。</p></div>
+    <button class="x" aria-label="关闭导入" data-close><svg><use href="#close"/></svg></button>
+  </div>
+  <div class="content">
+    <div class="visual">
+      <input type="file" id="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden>
+      <button id="drop">
+        <svg class="blueprint" viewBox="0 0 94 80"><path d="M13 9h66v59H13zM13 39h28v29M41 39V24m0-6V9m0 30h9m10 0h19M23 39v-6a6 6 0 0 1 6 6M13 22h10v7H13M52 9v10h16V9"/><path d="M6 8v61M3 9h6M3 68h6M14 74h64" opacity=".4"/><circle cx="74" cy="61" r="15" fill="#146855" stroke="none"/><path d="M74 68V54m-6 7h12" stroke="white" stroke-width="2.5"/></svg>
+        <b>选择图纸，或拖到这里</b>
+        <span>JPG、PNG、WebP、PDF · 最大 24 MB</span>
+      </button>
+      <div id="preview" hidden>
+        <div class="preview-head"><span id="fileName"></span>
+          <button id="replace" class="text-button">换一张图</button></div>
+        <div class="board"><canvas id="picture" aria-label="拖动框选识别范围"></canvas></div>
+        <div class="preview-tools">
+          <label id="pages" hidden>页码 <select id="page"></select></label>
+          <button id="rotateBtn"><svg><use href="#rotate"/></svg>旋转</button>
+          <button id="restore">取消框选</button>
+        </div>
+        <small>拖动框选完整外墙，避开图框、图签和其他楼层。</small>
+      </div>
+      <div class="samples">
+        <button id="sample" class="text-button"><svg><use href="#image"/></svg>试用乡墅彩平图</button>
+        <button id="recent" class="text-button" hidden>打开上次图纸</button>
+        <button id="forget" class="text-button" hidden>移除记录</button>
+      </div>
+    </div>
+    <div class="options">
+      <label>图纸面宽 <em>选填</em><span class="field"><input type="number" id="width" min="2" max="60" step="0.001" placeholder="自动估算"><span>米</span></span></label>
+      <p>图中最左到最右的外墙外皮总宽。留空时仅作比例参考。</p>
+      <label>楼层净高<span class="field"><input type="number" id="height" min="2" max="6" step="0.01" value="3.2"><span>米</span></span></label>
+      <p>从室内地面到天花，默认 3.2 米。</p>
+      <div class="private"><svg><use href="#shield"/></svg><span>仅本机处理。最近一份图纸和编辑进度保留在当前浏览器。</span></div>
+      <label class="check"><input type="checkbox" id="remember" checked>保留最近一份图纸</label>
+    </div>
+  </div>
+  <div id="problem" role="alert" hidden></div>
+  <div class="modal-footer"><span id="status" aria-live="polite">建议使用正视、清晰的直墙户型图</span><button data-close>取消</button><button id="go" class="primary" disabled>识别并生成</button></div>
+</dialog>
+<dialog id="info">
+  <div class="modal-header"><h1 id="infoTitle">操作指南</h1><button data-close class="x" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="help">
+    <h3>01　上传图纸</h3><p>点击右上角导入。若一页有多个户型，先框选单个平面。输入图中真实横向面宽能帮助还原尺寸。PDF 按所选页转成图片识别。</p>
+    <h3>02　核对墙体和门窗</h3><p>点“对照底图”检查遗漏。若出现“待核墙端”，点击可标出未连接的端点。用“选择”拖动墙体，拖蓝色端点调整墙角。沿墙拖门窗，选中对象后在属性栏修改尺寸和类型。</p>
+    <h3>03　修补与查看</h3><p>选“画墙”后点起点和终点，按 Esc 结束。选“加门”或“加窗”再点墙面。右侧拖动旋转、滚轮缩放。切回“分屏”即可边改边看。</p>
+    <h3>04　保存与重开</h3><p>点击“保存”写入本浏览器。用右侧菜单导出方案 JSON 另存备份。下次可以从导入窗口打开上次图纸，或重新上传相同图片并保持相同裁区和参数。</p>
+    <p class="caution">识图结果是可修改的初稿。请核对实际尺寸、承重性质和门窗开向，不用于施工判定。</p>
+  </div>
+  <div id="details" hidden></div>
+  <div class="modal-footer"><button id="redoImport" hidden>调整参数重新识别</button><button class="primary" data-close>知道了</button></div>
+</dialog>
+</body>
+</html>

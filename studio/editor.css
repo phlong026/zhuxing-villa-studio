@@ -1,0 +1,35 @@
+:root{--accent:#146552;--accent-soft:#e1f2ec;--text:#203332;--muted:#697976;--line:#dde5e3}
+#schemeBtn,#quoteBtn,#layerSeg,#toolHint,#leftToggle,#leftPanel>.tabs,.lw-grip.l,.edge-tog.l,#lockBtn,#mepBtn,#smartBtn,#renderBtn,#panoBtn,#calBtn,#rmUl,.app>header>.sep,
+#toolSeg [data-tool="opening"],#toolSeg [data-tool="elec"],#toolSeg [data-tool="free"],#toolSeg [data-tool="pipe"],#toolSeg [data-tool="comment"],
+#exportMenu .dropdown button:not([data-exp="layout"]):not([data-exp="3d"]):not([data-exp="colorplan"]):not([data-exp="dxf"]):not([data-exp="original"]),
+#leftPanel .sec:has([data-addf]),#leftPanel .sec:has(#phaseSeg),#leftPanel .sec:has([data-st]) .icongrid,
+#leftPanel .sec:has(#wallT) .toolgrid{display:none!important}
+#leftPanel,body.hide-left #leftPanel{display:none}
+body.show-tools #leftPanel{display:block!important;transform:none!important;width:225px!important}
+.app>header{height:54px;padding:0 18px;gap:9px;background:#fff;box-shadow:0 2px 8px #17322904}
+.app>header .seg{border-radius:8px;background:#f1f4f4;padding:3px;gap:2px}
+.app>header #toolSeg{background:none;border-left:1px solid var(--line);border-radius:0;padding-left:10px}
+#toolSeg button,#toolSeg button.on,.app>header #viewSeg button{font-size:13px;gap:5px;height:29px;padding:0 10px;white-space:nowrap}
+#toolSeg button.on,#studioTools.on,#compare.on{color:#0b654e;background:#e3f2ed;box-shadow:none}
+.app>header .btn{height:32px;border-radius:7px;white-space:nowrap}
+.app>header .primary{background:#e6f3ef;border:1px solid #c2ddd2;color:#125640}
+#viewSeg .on{color:var(--accent)}
+#pane2d{background:#f1f5f5}
+#pane3d .ov-tl{gap:7px;max-width:calc(100% - 20px);flex-wrap:wrap}
+#lightBtn,#lookBtn,#camReset{display:inline-flex!important;min-height:31px}
+#pane2d .plan-tag,.model-tag{position:absolute;pointer-events:none;z-index:2;display:flex;align-items:center;gap:7px;color:#2b4947;font-weight:600;font-size:12px;padding:6px 10px;border:1px solid #dde4e3;border-radius:7px;background:#ffffffed}
+.plan-tag{top:14px;left:14px}.plan-tag strong{color:#116452}.model-tag{bottom:14px;right:14px}.model-tag i{width:7px;height:7px;background:#2a9170;border-radius:100%}
+.app>footer{height:32px;gap:13px;padding:0 18px;color:#637573;background:#fff}
+#editHint{font-size:12px;color:#607573}
+#inspector{max-width:260px}
+#inspector .sec{padding:15px}
+#inspector input,#inspector select{border-radius:7px}
+#inspector .sub{line-height:1.65}
+@media(max-width:1250px){.app>header{gap:5px;padding:0 9px}#toolSeg button,#toolSeg button.on,.app>header #viewSeg button{padding:0 7px}#toolSeg{padding-left:4px!important}#inspector{max-width:225px}#editHint{display:none}}
+@media(max-width:1130px){.app>header .btn,.app>header #toolSeg button,.app>header #viewSeg button{padding:0 7px}.app>header #toolSeg svg,#viewSeg svg,#compare svg,#studioTools svg,#saveBtn svg,#exportMenu .primary svg{display:none}}
+@media(max-width:960px){.app>header{height:auto;flex-wrap:wrap;padding:6px 8px;gap:4px}.app>header #toolSeg{border:0}.app>header .grow{display:none}#inspector{max-width:250px}.app>header #saveBtn{display:flex}.plan-tag{font-size:11px!important;padding:4px 8px!important}}
+@media(max-width:600px){#pane3d .ov-tl{gap:4px;left:8px;top:8px}#lookBtn,#lightBtn{padding:3px 6px}.model-tag,#pane2d .plan-tag{display:none!important}#studioTools,#compare{font-size:12px}.app>header #toolSeg button,.app>header #viewSeg button{font-size:12px;padding:0 5px}}
+#gapBtn{position:absolute;z-index:2;top:14px;right:14px;background:#fff8e9;color:#975619;border:1px solid #ead3ae;font-size:12px;font-weight:550;padding:6px 10px;border-radius:7px;cursor:pointer}
+#gapBtn[aria-pressed=true]{background:#944b16;color:white;border-color:#944b16}
+#gapBtn[hidden]{display:none}
+@media(max-width:650px){#gapBtn{left:10px;right:auto;top:9px}}

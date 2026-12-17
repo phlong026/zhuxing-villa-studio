@@ -1,0 +1,161 @@
+"""End-to-end tests of the local, raster-only recognition CLI."""
+from pathlib import Path
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from PIL import Image, ImageDraw
+
+
+ENTRY = Path(__file__).resolve().parents[1] / "recognize.py"
+
+
+def plan(outline=False, split_x=370):
+    """Offset plan of two rooms with a window, an entry and an internal door."""
+    image = Image.new("RGB", (900, 630), "white")
+    pen = ImageDraw.Draw(image)
+    for rect in [
+        (80, 45, 229, 60), (350, 45, 799, 60),
+        (80, 529, 489, 544), (550, 529, 799, 544),
+        (80, 45, 95, 544), (784, 45, 799, 544),
+        (split_x, 45, split_x + 9, 198), (split_x, 259, split_x + 9, 544)
+    ]:
+        pen.rectangle(rect, outline="black", fill=None if outline else "#282828")
+    for y in (46, 53, 59):
+        pen.line((229, y, 350, y), fill="#777")
+    pen.line((split_x + 5, 199, split_x + 65, 199), fill="black")
+    pen.arc((split_x - 55, 139, split_x + 65, 259), 0, 90, fill="black")
+    return image
+
+
+class RecognizerTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.source = self.folder / "乡墅 平面.png"
+
+    def run_plan(self, image, *args, error=False):
+        image.save(self.source)
+        dest = self.folder / "out"
+        result = subprocess.run([sys.executable, str(ENTRY), str(self.source), str(dest), *args],
+                                text=True, capture_output=True, timeout=25)
+        if error:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertIn("图", result.stderr)
+            self.assertFalse((dest / "spec.json").exists())
+            return
+        self.assertEqual(result.returncode, 0, result.stderr)
+        spec = json.loads((dest / "spec.json").read_text())
+        report = json.loads((dest / "report.json").read_text())
+        self.assertEqual(spec["phase"], "original")
+        self.assertFalse(spec.get("autoElec"))
+        self.assertEqual(Path(spec["underlay"]["image"]), self.source.resolve())
+        self.assertEqual(len(spec["walls"]), report["walls"])
+        openings = []
+        for wall in spec["walls"]:
+            axis = int(wall["a"][0] == wall["b"][0])
+            self.assertEqual(wall["a"][1-axis], wall["b"][1-axis])
+            self.assertLess(wall["a"][axis], wall["b"][axis])
+            for item in wall.get("openings", []):
+                self.assertTrue(wall["a"][axis] <= item["from"] < item["to"] <= wall["b"][axis])
+                openings.append(item["type"])
+        self.assertEqual(len(openings) - openings.count("hole"), report["doors"] + report["windows"])
+        return spec, report
+
+    def test_calibrated_two_room_plan(self):
+        spec, report = self.run_plan(plan(), "--width", "10800")
+        self.assertEqual((report["walls"], report["doors"], report["windows"]), (5, 2, 1))
+        self.assertEqual(report["width"], 10800)
+        self.assertFalse(report["estimated"])
+        bg = spec["underlay"]
+        self.assertAlmostEqual(bg["mmPerPx"], 15, delta=0.05)
+        self.assertAlmostEqual(bg["x"], -1200, delta=20)
+        self.assertAlmostEqual(bg["y"], -675, delta=20)
+        self.assertTrue(any(abs(w["a"][0] - 4425) < 20 and w["b"][0] == w["a"][0]
+                            for w in spec["walls"]))
+
+    def test_estimated_scale_and_different_partition(self):
+        spec, report = self.run_plan(plan(split_x=415))
+        self.assertTrue(report["estimated"])
+        self.assertTrue(report["warnings"])
+        self.assertEqual(report["walls"], 5)
+        bg = spec["underlay"]
+        self.assertTrue(any(abs((w["a"][0] - bg["x"]) / bg["mmPerPx"] - 420) < 2
+                            for w in spec["walls"] if w["a"][0] == w["b"][0]))
+
+    def test_outline_raster(self):
+        _, report = self.run_plan(plan(outline=True), "--width", "10800")
+        self.assertGreaterEqual(report["walls"], 5)
+        self.assertGreaterEqual(report["doors"], 1)
+        self.assertEqual(report["windows"], 1)
+
+    def test_upstream_color_example(self):
+        with Image.open(ENTRY.parents[1] / "reference" / "example-input.jpg") as sample:
+            spec, report = self.run_plan(sample, "--width", "12340")
+        self.assertGreaterEqual(report["walls"], 15)
+        self.assertGreaterEqual(report["doors"], 4)
+        self.assertGreaterEqual(report["windows"], 5)
+        # This particular reference has no intentional free-standing walls.
+        loose = []
+        for wall in spec["walls"]:
+            axis = int(wall["a"][0] == wall["b"][0])
+            for point in (wall["a"], wall["b"]):
+                if not any(abs(point[axis] - other["a"][axis]) <= 40 and
+                           other["a"][1-axis]-40 <= point[1-axis] <= other["b"][1-axis]+40
+                           for other in spec["walls"] if other["a"][axis] == other["b"][axis]):
+                    loose.append(point)
+        self.assertEqual(loose, [])
+
+    def test_movable_track_vs_fixed_glazing(self):
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        pen.line((229, 49, 269, 49), fill="#777")
+        pen.line((269, 56, 310, 56), fill="#777")
+        pen.line((310, 49, 350, 49), fill="#777")
+        spec, _ = self.run_plan(image, "--width", "10800")
+        self.assertIn("sliding", [o["type"] for w in spec["walls"] for o in w["openings"]])
+
+    def test_enlarged_plan_keeps_source_pixel_calibration(self):
+        with Image.open(ENTRY.parents[1] / "reference" / "example-input.jpg") as sample:
+            spec, report = self.run_plan(sample.resize((2400, 1800)), "--width", "12340")
+        self.assertAlmostEqual(spec["underlay"]["mmPerPx"], 8.83, delta=.1)
+        self.assertAlmostEqual(spec["underlay"]["x"], -4414, delta=60)
+        self.assertGreaterEqual(report["windows"], 5)
+
+    def test_crop_to_wall_edges(self):
+        spec, report = self.run_plan(plan().crop((80, 45, 800, 545)), "--width", "10800")
+        self.assertEqual((report["walls"], report["doors"], report["windows"]), (5, 2, 1))
+        self.assertEqual((spec["underlay"]["x"], spec["underlay"]["y"]), (0, 0))
+
+    def test_faded_wall_and_furniture_do_not_break_enclosure(self):
+        # Semi-transparent room labels and a pale bench drawn against one side.
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        pen.rectangle((80, 305, 95, 355), fill="#dadada")
+        pen.rectangle((380, 350, 402, 420), fill="#bfbfbf")
+        spec, report = self.run_plan(image, "--width", "10800")
+        self.assertEqual(report["doors"], 2)
+        self.assertTrue(any(abs(w["a"][0] - 4425) < 20 and w["a"][1] <= 140
+                            and w["b"][1] > 7200 for w in spec["walls"]))
+
+    def test_windows_split_at_partition(self):
+        image = plan()
+        pen = ImageDraw.Draw(image)
+        # A partition touches the middle of a long glazing band.
+        pen.rectangle((283, 50, 291, 529), fill="#282828")
+        spec, _ = self.run_plan(image, "--width", "10800")
+        top = next(w for w in spec["walls"] if w["a"][1] == w["b"][1] < 230)
+        self.assertEqual(len(top["openings"]), 2)
+        for hole in top["openings"]:
+            self.assertFalse(hole["from"] < 3110 < hole["to"])
+
+    def test_blank_is_not_a_plan(self):
+        self.run_plan(Image.new("RGB", (640, 480), "white"), error=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

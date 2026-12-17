@@ -1,0 +1,310 @@
+const el = id => document.getElementById(id);
+const editor = el("editor");
+const importer = el("importDialog");
+const canvas = el("picture");
+const ctx = canvas.getContext("2d");
+const debug = location.search === "?debug";
+const idle = "建议使用正视、清晰的直墙户型图";
+let report, current, file, bitmap, rotation = 0, crop, start, task, busy = false;
+let imageSerial = 0;
+function problem(message = "") {
+  el("problem").textContent = message;
+  el("problem").hidden = !message;
+}
+function setBusy(value, hint = idle) {
+  busy = value;
+  importer.classList.toggle("busy", value);
+  el("go").disabled = value || !bitmap;
+  el("status").textContent = hint;
+  el("go").textContent = value ? "处理中…" : "识别并生成";
+}
+async function request(path, data, signal) {
+  const response = await fetch(path, data ? {
+    method:"POST", headers:{"X-Studio":"1"}, body:data, signal
+  } : {signal});
+  if (!response.ok) throw new Error((await response.json()).error || "本机处理失败。");
+  return response;
+}
+function explain(e) {
+  if (e.name === "TimeoutError") return "处理时间过长，请裁出单层平面，再试一次。";
+  if (e instanceof TypeError) return "无法连接本机服务，请确认工作台启动窗口仍在运行。";
+  return e.message;
+}
+
+// 浏览器只记录最后一次识别使用的图纸和参数，编辑数据由上游按预设 ID 另存。
+async function recent(operation, value) {
+  const db = await new Promise((resolve,reject)=>{
+    const req = indexedDB.open("villa-studio",1);
+    req.onupgradeneeded = () => req.result.createObjectStore("recent");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction("recent", operation === "get" ? "readonly" : "readwrite");
+      const store = tx.objectStore("recent");
+      const req = operation === "put" ? store.put(value,"last") : store[operation]("last");
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+function showRecent(exists) {
+  el("recent").hidden = el("forget").hidden = !exists;
+}
+function info(showReport) {
+  el("infoTitle").textContent = showReport ? "识别明细" : "操作指南";
+  el("help").hidden = showReport;
+  el("details").hidden = !showReport;
+  el("redoImport").hidden = !showReport || !current;
+  if (showReport) {
+    const details = el("details");
+    details.replaceChildren();
+    function line(tag,text) {
+      const item = document.createElement(tag);
+      item.textContent = text;
+      details.append(item);
+    }
+    line("h3","导入时的识别结果");
+    line("p",report.walls+" 段墙体　"+report.doors+" 处门洞　"+report.windows+" 处窗洞"+(report.other ? "　"+report.other+" 处其他开口" : ""));
+    line("h3","建模尺寸");
+    line("p","面宽 "+report.width/1000+" 米（"+(report.estimated?"自动估算":"手动指定")+"），净高 "+report.height/1000+" 米。");
+    line("h3","请对照底图核查");
+    for (const warning of report.warnings) line("p",warning);
+    line("p","以上为导入时的候选数。编辑器可能拆分相交墙段或调整开口，后续手工修改不计入这里。改变识别参数会从底图重新建模。");
+  }
+  el("info").showModal();
+}
+function showModel(data, record = null) {
+  current = record;
+  report = data.report;
+  el("title").textContent = record ? record.name : "三室两卫";
+  el("title").title = el("title").textContent;
+  el("label").hidden = false;
+  el("label").classList.toggle("review",!!record);
+  el("label").textContent = !record ? "已校示例" :
+    (report.estimated ? "面宽估算 " : "面宽 ") + report.width/1000 + " m · 待校图";
+  el("result").hidden = !record;
+  el("loading").hidden = false;
+  el("loadText").textContent = "准备平面与三维视图…";
+  editor.onload = () => { el("loading").hidden = true; };
+  editor.srcdoc = data.editor;
+}
+function openImport() {
+  problem();
+  if (!importer.open) importer.showModal();
+  setBusy(false);
+  recent("get").then(item=>showRecent(!!item)).catch(()=>{
+    el("remember").checked = false;
+    el("remember").disabled = true;
+    el("status").textContent = "此浏览器未提供本地图纸记录。";
+  });
+}
+function drawImage(target) {
+  target.save();
+  target.fillStyle = "white";
+  target.fillRect(0,0,canvas.width,canvas.height);
+  target.translate(canvas.width/2,canvas.height/2);
+  target.rotate(rotation * Math.PI/2);
+  target.drawImage(bitmap,-bitmap.width/2,-bitmap.height/2);
+  target.restore();
+}
+function paint() {
+  if (!bitmap) return;
+  drawImage(ctx);
+  if (!crop) return;
+  const {x,y,w,h} = crop;
+  ctx.fillStyle = "#152d3b66";
+  ctx.beginPath();
+  ctx.rect(0,0,canvas.width,canvas.height);
+  ctx.rect(x,y,w,h);
+  ctx.fill("evenodd");
+  ctx.strokeStyle = "#068967";
+  ctx.lineWidth = 2 * canvas.width / Math.max(1,canvas.clientWidth);
+  ctx.strokeRect(x,y,w,h);
+}
+function layoutPreview() {
+  const w = rotation%2 ? bitmap.height : bitmap.width;
+  const h = rotation%2 ? bitmap.width : bitmap.height;
+  canvas.width = w;
+  canvas.height = h;
+  const board = canvas.parentElement;
+  const ratio = Math.min((board.clientWidth-4)/w,(board.clientHeight-4)/h);
+  canvas.style.width = w*ratio + "px";
+  canvas.style.height = h*ratio + "px";
+  paint();
+}
+async function selectFile(input, page=1, preset=null) {
+  const serial = ++imageSerial;
+  problem();
+  bitmap?.close();
+  bitmap = null;
+  file = input;
+  el("drop").hidden = false;
+  el("preview").hidden = true;
+  setBusy(true,"读取图纸…");
+  try {
+    if (!input.size || input.size > 24*1024*1024) throw Error("文件为空或超过 24 MB，请换一张图。");
+    let image = input, pages = 1;
+    if (input.type==="application/pdf" || (!input.type && input.name.toLowerCase().endsWith(".pdf"))) {
+      const reply = await request("/api/page?page="+page,input,AbortSignal.timeout(30000));
+      pages = Number(reply.headers.get("X-Pages"));
+      image = await reply.blob();
+    } else if (!["image/png","image/jpeg","image/webp"].includes(input.type)) {
+      throw Error("请上传 JPG、PNG、WebP 或 PDF。");
+    }
+    const decoded = await createImageBitmap(image).catch(()=>{throw Error("图片无法解码，请换一张图。");});
+    if (serial !== imageSerial) {decoded.close();return;}
+    if (decoded.width*decoded.height > 40000000) {decoded.close();throw Error("图纸大于 4000 万像素，请截取单层后上传。");}
+    bitmap = decoded;
+    rotation = 0;
+    crop = null;
+    el("fileName").textContent = input.name;
+    el("fileName").title = input.name;
+    el("pages").hidden = pages<2;
+    el("page").replaceChildren();
+    for (let i=1;i<=Math.min(pages,9999);i++) el("page").add(new Option(i+" / "+pages,i,false,i===page));
+    el("width").value = preset?.width ?? "";
+    el("height").value = preset?.height ?? "3.2";
+    el("drop").hidden = true;
+    el("preview").hidden = false;
+    layoutPreview();
+  } catch (e) {
+    if (serial===imageSerial) problem(explain(e));
+  } finally {
+    if (serial===imageSerial) setBusy(false);
+  }
+}
+function point(e) {
+  const box = canvas.getBoundingClientRect();
+  const clamp = x => Math.min(1,Math.max(0,x));
+  return {x:Math.round(clamp((e.clientX-box.left)/box.width)*canvas.width),
+          y:Math.round(clamp((e.clientY-box.top)/box.height)*canvas.height)};
+}
+canvas.onpointerdown = e => {
+  if (e.button!==0 || busy) return;
+  canvas.setPointerCapture(e.pointerId);
+  start = point(e);
+  crop = null;
+  paint();
+};
+canvas.onpointermove = e => {
+  if (!start) return;
+  const p = point(e);
+  crop = {x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),
+          w:Math.abs(start.x-p.x),h:Math.abs(start.y-p.y)};
+  paint();
+};
+canvas.onpointerup = canvas.onpointercancel = () => {
+  start = null;
+  if (crop && Math.min(crop.w,crop.h)<8) {crop=null;paint();}
+};
+async function croppedImage() {
+  const {x,y,w,h} = crop || {x:0,y:0,w:canvas.width,h:canvas.height};
+  if (Math.min(w,h)<180) throw Error("识别区域过小，宽和高都需要至少 180 像素。");
+  const out = document.createElement("canvas");
+  const scale = Math.min(1,3600/Math.max(w,h));
+  out.width = Math.round(w*scale);
+  out.height = Math.round(h*scale);
+  const c = out.getContext("2d");
+  c.scale(out.width/w,out.height/h);
+  c.translate(-x,-y);
+  drawImage(c);
+  return await new Promise((resolve,reject)=>out.toBlob(blob=>blob ? resolve(blob) : reject(Error("图片处理失败，请缩小图纸。"))));
+}
+async function generate(saved=null) {
+  if (busy) return;
+  const width = el("width").value;
+  const height = el("height").value;
+  if (!saved && ((!el("width").validity.valid) || !height || !el("height").validity.valid)) {
+    problem("请使用米为单位。面宽可填 2 至 60，楼层净高可填 2 至 6。");return;
+  }
+  const controller = new AbortController();
+  task = controller;
+  setBusy(true,"正在识别墙体与门窗，生成三维模型…");
+  problem();
+  try {
+    const record = saved || {name:file.name,blob:await croppedImage(),width,height};
+    const params = new URLSearchParams({height:Math.round(record.height*1000)});
+    if (record.width) params.set("width",Math.round(record.width*1000));
+    if (debug) params.set("debug","1");
+    const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(68000)]);
+    const data = await (await request("/api/recognize?"+params,record.blob,signal)).json();
+    if (controller.signal.aborted) return;
+    showModel(data,record);
+    importer.close();
+    if (!saved && el("remember").checked) {
+      recent("put",record).catch(()=>{el("label").textContent="未留存原图 · 请备份方案";});
+    }
+  } catch(e) {
+    if (!controller.signal.aborted) problem(explain(e));
+  } finally {
+    if (task===controller) {task=null;setBusy(false);}
+  }
+}
+el("import").onclick = openImport;
+el("result").onclick = ()=>info(true);
+el("guide").onclick = ()=>info(false);
+el("redoImport").onclick = ()=>{
+  el("info").close();openImport();
+  selectFile(new File([current.blob],current.name,{type:"image/png"}),1,current);
+};
+for (const btn of document.querySelectorAll("[data-close]")) btn.onclick=()=>btn.closest("dialog").close();
+importer.onclose = ()=>{
+  ++imageSerial;
+  task?.abort();
+  bitmap?.close();
+  bitmap=null;crop=null;start=null;file=null;
+  el("preview").hidden=true;el("drop").hidden=false;el("width").value="";
+  el("height").value="3.2";setBusy(false);
+};
+el("go").onclick = ()=>generate();
+el("file").onchange = e=>{
+  if(e.target.files.length) selectFile(e.target.files[0]);
+  e.target.value="";
+};
+el("replace").onclick=el("drop").onclick=()=>el("file").click();
+el("sample").onclick=async()=>{
+  try{
+    const blob=await (await request("/villa.png")).blob();
+    await selectFile(new File([blob],"乡墅一层彩平.png",{type:"image/png"}),1,{width:"21.04",height:"3.3"});
+  } catch(e) {problem(explain(e));}
+};
+el("recent").onclick=async()=>{
+  try {
+    const item=await recent("get");
+    if(item) await generate(item);
+    else problem("未找到上次图纸。");
+  } catch(e) {problem(explain(e));}
+};
+el("forget").onclick=async()=>{
+  try {
+    await recent("delete");showRecent(false);
+    el("status").textContent="已移除最近图纸。已保存的编辑进度仍保留在本浏览器。";
+  } catch(e) {problem(explain(e));}
+};
+el("page").onchange=()=>selectFile(file,Number(el("page").value));
+el("rotateBtn").onclick=()=>{rotation=(rotation+1)%4;crop=null;layoutPreview();};
+el("restore").onclick=()=>{crop=null;paint();};
+window.onresize=()=>{if(bitmap && importer.open) layoutPreview();};
+window.ondragover=e=>{if(e.dataTransfer.types.includes("Files")){e.preventDefault();importer.classList.add("drag");}};
+window.ondragleave=()=>importer.classList.remove("drag");
+window.ondrop=e=>{
+  e.preventDefault();importer.classList.remove("drag");
+  if(!busy && e.dataTransfer.files.length){
+    if(el("info").open)el("info").close();
+    openImport();selectFile(e.dataTransfer.files[0]);
+  }
+};
+(async()=>{
+  try {
+    const r=await request("/api/example"+(debug?"?debug":""),null,AbortSignal.timeout(25000));
+    const data=await r.json();
+    if (!current) showModel(data);
+  } catch(e) {
+    if (!current) {
+      el("loadText").textContent=explain(e);
+      el("loading").querySelector(".spinner").hidden=true;
+    }
+  }
+})();
