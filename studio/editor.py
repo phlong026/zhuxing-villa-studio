@@ -4,6 +4,7 @@ Keep the original asset intact. Patch only its JS module, never the uploaded pre
 """
 
 from hashlib import sha256
+from pathlib import Path
 
 from selection3d import adapt_selection
 
@@ -177,9 +178,16 @@ def adapt(html: str, *, debug: bool = False) -> str:
         _CAMERA + 'function jo(){if(Tn())return Ih();if(k.view==="split"&&!xs())return studioCamera(k.geo.bounds);',
     )
     js = adapt_selection(_comparison(js))
+    # The same geometry is used for edits, previews and checks on the real plan.
+    sizing = "\n".join(Path(__file__).with_name(name).read_text(encoding="utf-8")
+                       for name in ("sizing-openings.js", "sizing.js", "sizing-editor.js"))
+    js = js.replace("function GS(){", sizing+"\nfunction GS(){")
+    js = js.replace("function au(t){", "function au(t){if(studioSession)return false;")
+    js = js.replace("function Le(){", "function Le(){if(studioSession||studioGuardLocks())return;")
+    js = js.replace("function sT(t,e){", "function sT(t,e){if(studioWallLength(t,e))return;")
     js = js.replace("open:!0,walls:!0,rooms:!0", "open:!0,walls:!1,rooms:!1")
     js = js.replace("function GS(){", _CHECKS+"function GS(){")
-    js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioGaps(t),ot()")
+    js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioHighlightRooms(t),studioGaps(t),ot()")
     start = js.index("const f4=location.hash.slice(1);")
     end = js.index('ye("#schemeBtn").onclick', start)
     js = js[:start] + _START + js[end:]

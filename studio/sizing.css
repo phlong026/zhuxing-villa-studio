@@ -1,0 +1,78 @@
+/* The sizing form replaces the inspector in the editor's flex row, never the canvas. */
+body.studio-sizing #inspector,body.studio-sizing #leftPanel,body.studio-sizing .lw-grip,
+body.studio-sizing .edge-tog,#sizingPanel[hidden],#sizingPanel [hidden]{display:none!important}
+body.studio-sizing .app>header>[inert]{opacity:.48}
+.app>header #sizingBtn{background:#edf7f3;color:#11634e;border-color:#cee9df;font-size:13px;font-weight:600}
+.app>header #sizingBtn[aria-expanded=true],.app>header #sizingBtn:hover{color:white;background:var(--accent);border-color:var(--accent)}
+#sizingPanel{
+  display:flex;flex-direction:column;flex:0 0 clamp(297px,22vw,334px);
+  background:#fff;border-left:1px solid var(--line);font-size:13px;min-height:0;
+  color:#1c3636;font-variant-numeric:tabular-nums;
+}
+#sizingPanel *{box-sizing:border-box}
+#sizingPanel :is(button,label,select,input[type=checkbox]){cursor:pointer}
+#sizingPanel button{border:1px solid transparent;background:white;line-height:1.4;border-radius:7px;padding:6px 9px;font-weight:550}
+#sizingPanel button:hover:not(:disabled){background:#f1f6f4;color:var(--accent)}
+#sizingPanel :disabled{opacity:.5;cursor:default}
+#sizingPanel :focus-visible{outline:2px solid #60ac9e;outline-offset:1px}
+#sizingPanel input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;flex:none;margin:0}
+#sizingPanel .sz-head,#sizingPanel .sz-heading,#sizeRows>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sizingPanel .sz-head{padding:10px 13px 10px 16px;border-bottom:1px solid var(--line);font-size:15px}
+#sizeLive{margin-left:auto;padding:3px 8px;color:var(--accent);background:#edf7f3;border-radius:5px;font-size:12px}
+#sizingPanel #sizeClose{height:26px;line-height:20px;font-size:22px;font-weight:400;padding:0 5px;color:#5d706d}
+#sizeBody{flex:1;overflow:auto;overscroll-behavior:contain;padding:13px 15px 10px;min-height:0;scrollbar-width:thin}
+#sizingPanel .sz-switch,#sizingPanel .sz-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sizingPanel .sz-switch{background:#edf2f1;border-radius:8px;padding:3px;margin-bottom:11px;gap:3px}
+#sizingPanel .sz-switch button{background:none;color:#57706b;padding:5px}
+#sizingPanel .sz-switch button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #3449401a;color:var(--accent);font-weight:650}
+#sizingPanel select,#sizingPanel .sz-number{width:100%;border:1px solid #cfdbd8;color:#24413b;border-radius:7px;background:white}
+#sizingPanel select{font-size:12px;padding:6px 8px;height:32px}
+#sizingPanel #sizeRoomId{font-size:13px;margin-bottom:10px;height:34px}
+#sizingPanel .sz-number{display:flex;align-items:center;gap:4px;margin-top:4px;padding:0 8px}
+#sizingPanel .sz-number:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #15806a14}
+#sizingPanel .sz-number input{width:100%;min-width:0;font-size:16px;font-weight:600;padding:7px 0;height:36px;outline:none;background:none;border:none;appearance:textfield}
+#sizingPanel .sz-number input::-webkit-inner-spin-button{appearance:none}
+#sizingPanel .sz-number span,#sizingPanel .sz-heading span,#sizingPanel .sz-note{font-size:12px;color:#617572}
+#sizeKeepLine{display:flex;align-items:center;gap:7px;margin-top:11px}
+#sizingPanel .sz-note{line-height:1.5;margin:7px 0 0}
+#sizeLockGroup{margin:13px 0 0;border-top:1px solid #e3ebe8;padding-top:11px}
+#sizeLocks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:133px;overflow:auto;scrollbar-width:thin}
+#sizeLocks label{display:flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid #dce6e3;border-radius:6px;line-height:1.25;font-size:12px;min-width:0}
+#sizeLocks label:hover{border-color:#8bb7aa}
+#sizeLocks label:has(input:checked){border-color:#8ac4b3;color:#0a624d;background:#e6f5f0}
+#sizeLocks span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sizeSummary{margin-top:14px;padding:11px 12px 9px;border-radius:9px;background:#f2f7f5}
+#sizeRows{margin-top:5px}
+#sizeRows>div{font-size:12px;line-height:1.75;color:#576e68}
+#sizeRows b{font-weight:550;color:#193c35;white-space:nowrap}
+#sizeChanges{font-size:12px;margin:7px 0 0;border-top:1px solid #dce8e4;padding-top:7px;color:var(--accent)}
+#sizingPanel .sz-actions{padding:12px 15px;border-top:1px solid var(--line)}
+#sizingPanel .sz-actions>div{display:grid;grid-template-columns:.75fr 1.25fr 1fr;gap:7px}
+#sizingPanel .sz-actions button{height:36px;border:1px solid #d9e3e0;white-space:nowrap}
+#sizingPanel #sizeApply{background:var(--accent);color:white;border-color:var(--accent)}
+#sizingPanel #sizeApply:hover:not(:disabled){background:#0d5544}
+#sizeError{background:#fff3e8;color:#954313;margin:0 0 10px;padding:9px 11px;font-size:12px;line-height:1.55;border-radius:8px;max-height:110px;overflow:auto}
+@media(max-height:815px){
+  #sizingPanel .sz-head,#sizingPanel .sz-actions{padding-top:8px;padding-bottom:8px}
+  #sizeBody{padding-top:10px}
+  #sizeSummary,#sizeLockGroup{margin-top:10px;padding-top:8px}
+  #sizeRows>div{line-height:1.6}
+  #sizeLocks{gap:5px}
+  #sizeLocks label{padding:4px 7px}
+}
+@media(max-width:1360px){
+  .app>header #sizingBtn svg{display:none}
+  .app>header #toolSeg button,.app>header #viewSeg button,.app>header .btn{padding-left:6px;padding-right:6px}
+}
+@media(max-width:1260px){.app>header{height:auto;min-height:54px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}}
+@media(max-width:740px){
+  body.studio-sizing .app>main{flex-direction:column}
+  #sizingPanel{flex:0 1 52%;border:0;border-top:1px solid var(--line)}
+  #sizingPanel .sz-head{font-size:13px;padding:4px 10px}
+  #sizeBody{padding:8px 12px}
+  #sizingPanel .sz-actions{padding:7px 12px}
+  #sizingPanel .sz-actions button{height:32px}
+  #sizingPanel .sz-switch{margin-bottom:6px}
+  #sizingPanel .sz-pair{gap:6px}
+  #sizingPanel .sz-number input,#sizingPanel select{height:31px}
+}
