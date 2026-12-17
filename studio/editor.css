@@ -33,3 +33,20 @@ body.show-tools #leftPanel{display:block!important;transform:none!important;widt
 #gapBtn[aria-pressed=true]{background:#944b16;color:white;border-color:#944b16}
 #gapBtn[hidden]{display:none}
 @media(max-width:650px){#gapBtn{left:10px;right:auto;top:9px}}
+/* 对照图例放在编辑区顶端，缩放和选择仍由原画布接收。 */
+#pane2d{container-type:inline-size}
+#pane2d.reviewing .plan-tag,#reviewLegend[hidden],#leftPanel label:has(#ulOp){display:none!important}
+#pane2d.reviewing #gapBtn{left:auto;right:12px;top:auto;bottom:53px}
+#reviewLegend{position:absolute;z-index:3;top:10px;left:50%;transform:translateX(-50%);max-width:calc(100% - 20px);width:max-content;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center;color:#273c40;background:#ffffffef;border:1px solid #d7e1e0;border-radius:9px;padding:6px 10px;box-shadow:0 2px 8px #2338320c;font-size:12px;line-height:1.4;user-select:none}
+.review-colors,.review-options,.review-options label,.review-colors span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.review-colors,.review-options{gap:11px;justify-content:center;flex-wrap:wrap}
+.review-colors span::before{content:"";width:15px;border-top:3px solid #00ac87}
+.review-colors .r-door::before{border-color:#dc315f}
+.review-colors .r-window::before{border-color:#1769eb}
+.review-colors .r-hole::before{border-top:3px dashed #e58709}
+#reviewOpacity{width:78px;accent-color:var(--accent);margin:0;cursor:ew-resize}
+#reviewRooms{accent-color:var(--accent);margin:0;cursor:pointer}
+#reviewOriginal{background:#eaf5ee;color:#155c4c;border:1px solid #d3e8de;border-radius:5px;padding:4px 7px;white-space:nowrap;font:inherit;cursor:pointer;touch-action:none}
+#reviewOriginal[data-peek=true]{background:var(--accent);color:white}
+@container (max-width:560px){#reviewLegend{gap:5px;width:275px}.review-colors,.review-options{width:100%;justify-content:space-between;gap:4px}}
+@container (max-width:295px){#reviewLegend{font-size:11px;padding:5px;top:6px;max-width:calc(100% - 12px)}#reviewOpacity{width:clamp(35px,19cqw,55px)}#reviewOriginal{padding:3px}.review-colors span::before{width:10px}.review-colors span,.review-options label{gap:3px}}

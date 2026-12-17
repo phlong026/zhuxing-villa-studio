@@ -88,6 +88,15 @@ class Workflow(unittest.TestCase):
         self.assertEqual(report["doors"]+report["windows"]+report["other"],
                          sum(len(w.get("openings",[])) for w in spec["walls"]))
 
+    def test_room_labels_and_full_size_underlay(self):
+        data = server.recognize((STUDIO / "villa.png").read_bytes(), {"width": ["20800"]}, False)
+        preset = json.loads(data["editor"].split("window.__PRESET__=", 1)[1].split("</script>", 1)[0].rstrip(";"))
+        self.assertEqual(preset["underlay"]["imgW"], 3600)
+        self.assertEqual(data["report"]["width"], 20800)
+        self.assertFalse(data["report"]["fromDimension"])
+        self.assertEqual(preset["spec"]["rooms"], data["report"]["labels"])
+        self.assertTrue(data["report"]["labels"] or any("房名" in s for s in data["report"]["warnings"]))
+
     def test_example_and_static(self):
         self.assertIn('导入户型图', self.fetch('/')[2].decode())
         self.assertTrue(json.loads(self.fetch('/api/example')[2])['report']['example'])

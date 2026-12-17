@@ -2,7 +2,7 @@
 把 HouseSpec（户型描述 JSON）注入设计器模板，生成单文件 HTML。
 
 用法:
-  python build.py spec.json -o 输出.html [--template ../assets/template.html] [--no-underlay] [--zip]
+  python build.py spec.json -o 输出.html [--template ../assets/template.html] [--no-underlay] [--detail-underlay] [--zip]
   --zip  交付打包：HTML + 原图 / 底图 + 生成脚本（spec 同目录的 *.py）+ spec.json + 截图（*_check / check 目录的 png）打成 <输出>.zip
 
 每次构建把每层墙数记在 spec 旁边的 .build_walls.json：墙数比上次少会提醒
@@ -23,6 +23,7 @@ ap.add_argument('spec')
 ap.add_argument('-o', '--out', required=True)
 ap.add_argument('--template', default=os.path.join(here, '..', 'assets', 'template.html'))
 ap.add_argument('--no-underlay', action='store_true')
+ap.add_argument('--detail-underlay', action='store_true', help='校图用高清底图，长边最多 3600 像素')
 ap.add_argument('--zip', action='store_true')
 a = ap.parse_args()
 
@@ -33,10 +34,10 @@ def pack_underlay(ul):
     p = ul['image'] if os.path.isabs(ul['image']) else os.path.join(os.path.dirname(os.path.abspath(a.spec)), ul['image'])
     im = open_upright(p, rotate=ul.get('rotate', 0))  # 按 EXIF 方向摆正（再按 rotate 转），和 analyze / gridmm 读到的像素坐标一致
     w, h = im.size
-    # 底图压成 JPEG，长边不超过 1600，控制文件体积
-    k = min(1, 1600 / max(w, h))
+    # 校图时保留细窗框与门扇弧线。默认导出仍采用原有体积。
+    k = min(1, (3600 if a.detail_underlay else 1600) / max(w, h))
     if k < 1: im = im.resize((round(w * k), round(h * k)), Image.LANCZOS)
-    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=85)
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=94 if a.detail_underlay else 85)
     return {'src': 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode(),
             'imgW': im.size[0], 'imgH': im.size[1], 'mmPerPx': ul['mmPerPx'] / k, 'x': ul.get('x', 0), 'y': ul.get('y', 0)}
 

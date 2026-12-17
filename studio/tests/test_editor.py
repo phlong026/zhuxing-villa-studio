@@ -27,7 +27,6 @@ class AdapterTests(unittest.TestCase):
         self.assertIn('true&&(window.__designer=', adapt(self.source, debug=True))
 
     def test_inspection_overlay_does_not_add_geometry(self):
-        self.assertTrue("u&&(b!=null&&b.visible)?.08:.9" in self.html)
         self.assertTrue("studioGaps(t)" in self.html)
         self.assertIn("open:!0,walls:!1,rooms:!1",self.html)
         start = self.html.index("function looseEnds(")
@@ -44,6 +43,43 @@ p.walls[2].status="existing"
 assert.deepEqual(looseEnds(p),[])
 """
             subprocess.run(["node"],input=fn+script,text=True,check=True,timeout=10)
+
+    def test_comparison_is_optional_and_editable(self):
+        js = (STUDIO / "toolbar.js").read_text(encoding="utf-8")
+        for control in ("reviewRooms", "reviewOriginal", "reviewOpacity", "reviewLegend"):
+            self.assertIn(control, js)
+        for marker in ("window.studioRegions=", "studioReview&&", "studioOpening:E8",
+                       "studioWall:z4", "overlayWorld:Qz,overlayScreen:eH",
+                       "uI();if(k.underlay)k.underlay.visible=false;",
+                       'function pm(t){if(k.underlay?.visible&&k.layer==="layout")return null;'):
+            self.assertTrue(marker in self.html, marker)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is needed for overlay drawing")
+    def test_opening_symbols_respect_local_coordinates_and_actual_selection(self):
+        start = self.html.index("function studioOpening(")
+        fn = self.html[start:self.html.index("function looseEnds(", start)]
+        check = """
+const assert = require("node:assert/strict");
+const Bn=t=>["hole","door","double","sliding"].includes(t);
+const ke=(wall,s)=>({x:wall.x,y:wall.y+s});
+let pressed=false;
+function E8(ctx,wall,op,a,b,f,selected){pressed=selected;}
+const strokes=[];
+const ctx = {save(){},restore(){},beginPath(){},moveTo(x,y){this.start=[x,y]},
+  lineTo(x,y){this.end=[x,y]},setLineDash(d){this.dash=d},
+  stroke(){strokes.push([this.strokeStyle,this.start,this.end,this.dash])}};
+const colors = {};
+for(const type of ["door","sliding","window","hole"]){
+  studioOpening(ctx,{x:120,y:80},{type},500,1500,20,true);
+  const [ink,a,b,dash]=strokes.at(-1);
+  assert.deepEqual(a,[120,580]); assert.deepEqual(b,[120,1580]);
+  assert.equal(dash.length>0,type==="hole");
+  assert(pressed); colors[type]=ink;
+}
+assert.equal(colors.door,colors.sliding);
+assert.equal(new Set(Object.values(colors)).size,3);
+"""
+        subprocess.run(["node"], input=fn + check, text=True, check=True, timeout=10)
 
     def test_unexpected_bundle_is_rejected(self):
         with self.assertRaises(ValueError):

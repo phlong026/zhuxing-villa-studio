@@ -19,11 +19,49 @@ document.addEventListener("DOMContentLoaded", () => {
   const win = control("addWindow","加窗",'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h18"/>',()=>insert("window"));
   nativeOpening.after(door,win);
   const compare = control("compare","对照底图",'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',()=>{
+    if ($("#stage").dataset.view==="3d") $('#viewSeg [data-view="split"]').click();
     $("#ulVis")?.click();
     sync();
   });
   compare.className="btn";
+  compare.setAttribute("aria-controls","reviewLegend");
   $("#undoBtn").before(compare);
+  const pane = $("#pane2d");
+  pane.insertAdjacentHTML("beforeend",`
+    <div id="reviewLegend" role="group" aria-label="底图对照" hidden>
+      <div class="review-colors">
+        <span class="r-wall">墙线</span><span class="r-door">门</span>
+        <span class="r-window">窗</span><span class="r-hole">待核洞</span>
+      </div>
+      <div class="review-options">
+        <label>底图<input id="reviewOpacity" type="range" min="0.15" max="1" step="0.05" value="0.8" aria-label="底图透明度"></label>
+        <label><input type="checkbox" id="reviewRooms">房名</label>
+        <button id="reviewOriginal" type="button" aria-label="按住查看原图">按住看原图</button>
+      </div>
+    </div>`);
+  const peek = $("#reviewOriginal");
+  const refresh = () => document.dispatchEvent(new Event("studio-refresh"));
+  const setPeek = on => {
+    if ((peek.dataset.peek==="true")===on) return;
+    peek.dataset.peek=String(on);
+    refresh();
+  };
+  peek.onpointerdown=e=>{
+    if (e.button!==0) return;
+    peek.setPointerCapture(e.pointerId);
+    setPeek(true);
+  };
+  peek.onlostpointercapture=peek.onpointercancel=peek.onpointerup=peek.onblur=()=>setPeek(false);
+  window.addEventListener("blur",()=>setPeek(false));
+  peek.onkeydown=peek.onkeyup=e=>{
+    if (e.key===" "||e.key==="Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      setPeek(e.type==="keydown");
+    }
+  };
+  $("#reviewOpacity").oninput=refresh;
+  $("#reviewRooms").onchange=refresh;
   const more = control("studioTools","更多构件",'<path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/>',()=>{
     const visible = document.body.classList.toggle("show-tools");
     more.classList.toggle("on",visible);
@@ -38,8 +76,12 @@ document.addEventListener("DOMContentLoaded", () => {
     door.classList.toggle("on", active==="door");
     win.classList.toggle("on", active==="window");
     compare.disabled = !$("#ulVis");
-    compare.classList.toggle("on",!!$("#ulVis")?.checked);
-    compare.setAttribute("aria-pressed",!!$("#ulVis")?.checked);
+    const reviewing=!!$("#ulVis")?.checked;
+    compare.classList.toggle("on",reviewing);
+    compare.setAttribute("aria-pressed",reviewing);
+    pane.classList.toggle("reviewing",reviewing);
+    $("#reviewLegend").hidden=!reviewing;
+    if (!reviewing) setPeek(false);
   }
   new MutationObserver(sync).observe($("#leftPanel"),{childList:true,subtree:true});
   $("#leftPanel").addEventListener("change",sync);

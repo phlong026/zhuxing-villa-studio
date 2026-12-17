@@ -63,7 +63,7 @@
     </div>
     <div class="options">
       <label>图纸面宽 <em>选填</em><span class="field"><input type="number" id="width" min="2" max="60" step="0.001" placeholder="自动估算"><span>米</span></span></label>
-      <p>图中最左到最右的外墙外皮总宽。留空时仅作比例参考。</p>
+      <p>从最左到最右外墙外皮的总宽。留空会尝试读取尺寸线，未匹配时按墙厚估算。</p>
       <label>楼层净高<span class="field"><input type="number" id="height" min="2" max="6" step="0.01" value="3.2"><span>米</span></span></label>
       <p>从室内地面到天花，默认 3.2 米。</p>
       <div class="private"><svg><use href="#shield"/></svg><span>仅本机处理。最近一份图纸和编辑进度保留在当前浏览器。</span></div>
@@ -77,7 +77,7 @@
   <div class="modal-header"><h1 id="infoTitle">操作指南</h1><button data-close class="x" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <div id="help">
     <h3>01　上传图纸</h3><p>点击右上角导入。若一页有多个户型，先框选单个平面。输入图中真实横向面宽能帮助还原尺寸。PDF 按所选页转成图片识别。</p>
-    <h3>02　核对墙体和门窗</h3><p>点“对照底图”检查遗漏。若出现“待核墙端”，点击可标出未连接的端点。用“选择”拖动墙体，拖蓝色端点调整墙角。沿墙拖门窗，选中对象后在属性栏修改尺寸和类型。</p>
+    <h3>02　核对墙体和门窗</h3><p>点“对照底图”查看墙线和门窗，使用“按住看原图”检查遮挡。点“识别明细”对比房名和当前分区。若出现“待核墙端”，点击可标出未连接的端点。用“选择”拖动墙体，拖蓝色端点调整墙角。沿墙拖门窗，选中对象后在属性栏修改尺寸和类型。</p>
     <h3>03　修补与查看</h3><p>选“画墙”后点起点和终点，按 Esc 结束。选“加门”或“加窗”再点墙面。右侧拖动旋转、滚轮缩放。切回“分屏”即可边改边看。</p>
     <h3>04　保存与重开</h3><p>点击“保存”写入本浏览器。用右侧菜单导出方案 JSON 另存备份。下次可以从导入窗口打开上次图纸，或重新上传相同图片并保持相同裁区和参数。</p>
     <p class="caution">识图结果是可修改的初稿。请核对实际尺寸、承重性质和门窗开向，不用于施工判定。</p>

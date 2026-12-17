@@ -55,9 +55,31 @@ requestAnimationFrame(()=>{
 """
 
 
-# Mark loose endpoints in screen pixels, only on the editing canvas. Some are
-# intentional (e.g. a short porch wall), so never auto-close them here.
+# Compare only in the interactive viewport. Reuse the same world transform,
+# wall solids, opening coordinates and hit targets as the native drawing.
 _CHECKS = """
+window.studioRegions=()=>k.rooms.regions.map(r=>({area:r.area,rects:r.rects}));
+const studioWall = {kind:"part",fill:"rgba(0,186,147,.34)",stroke:"#00ac87"};
+function studioOpening(ctx,wall,op,start,end,px,selected) {
+  ctx.save();
+  ctx.globalAlpha = selected ? 1 : .62;
+  E8(ctx,wall,op,start,end,px,selected);
+  ctx.restore();
+  const a=ke(wall,start), b=ke(wall,end);
+  const pending=op.type==="hole";
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(a.x,a.y);
+  ctx.lineTo(b.x,b.y);
+  ctx.setLineDash(pending ? [px*5,px*3] : []);
+  ctx.lineWidth=(selected ? 6 : 5)*px;
+  ctx.strokeStyle="rgba(255,255,255,.9)";
+  ctx.stroke();
+  ctx.lineWidth=(selected ? 4 : 3)*px;
+  ctx.strokeStyle=pending ? "#e58709" : Bn(op.type) ? "#dc315f" : "#1769eb";
+  ctx.stroke();
+  ctx.restore();
+}
 function looseEnds(plan) {
   const links = new Map();
   for (const wall of plan.walls) {
@@ -68,7 +90,7 @@ function looseEnds(plan) {
 }
 function studioGaps(ctx) {
   const button = document.getElementById("gapBtn");
-  if (!button) return;
+  if (!button || document.getElementById("reviewOriginal")?.dataset.peek==="true") return;
   const tips = looseEnds(k.plan);
   button.hidden = tips.length===0;
   const label = "待核墙端 " + tips.length;
@@ -89,6 +111,41 @@ function studioGaps(ctx) {
 }
 document.addEventListener("studio-refresh",ct);
 """
+
+
+def _comparison(js: str) -> str:
+    # Comparison is temporary even if a previous session saved an open underlay.
+    js = js.replace('uI();fN()', 'uI();if(k.underlay)k.underlay.visible=false;fN()')
+    # Hidden furniture must not intercept wall/door selection on furnished plans.
+    js = js.replace('function pm(t){',
+                    'function pm(t){if(k.underlay?.visible&&k.layer==="layout")return null;')
+    # Never paint comparison colors into exported plans, printouts or other floors.
+    js = js.replace(
+        "const b=k.underlay;u&&!g&&b&&b.visible",
+        """const b=k.underlay;
+        const studioReview=u&&!g&&b?.visible&&h==="layout";
+        const peek=studioReview&&document.getElementById("reviewOriginal")?.dataset.peek==="true";
+        if(studioReview) o.noDims=true;
+        u&&!g&&b&&b.visible""",
+    )
+    js = js.replace(
+        "t.globalAlpha=b.opacity,t.imageSmoothingEnabled=!0",
+        """t.globalAlpha=peek ? 1 : studioReview ?
+          (document.getElementById("reviewOpacity")?.valueAsNumber ?? b.opacity) : b.opacity,
+        t.imageSmoothingQuality="high",t.imageSmoothingEnabled=!0""",
+    )
+    js = js.replace(
+        'const x=h==="layout"||h==="floor";for(const D of l.regions)',
+        'if(peek)return;const x=h==="layout"||h==="floor";if(!studioReview)for(const D of l.regions)',
+    )
+    js = js.replace('if(h==="layout"||h==="mep"||h==="ceiling"){',
+                    'if(!studioReview&&(h==="layout"||h==="mep"||h==="ceiling")){')
+    js = js.replace('st:z4(D.w,h,u)', 'st:studioReview&&gu(D.w)?studioWall:z4(D.w,h,u)')
+    js = js.replace('E8(t,D,X.o,X.s0,X.s1,f,', '(studioReview?studioOpening:E8)(t,D,X.o,X.s0,X.s1,f,')
+    js = js.replace('if(!Rr(D)||!D.labels.length)continue',
+                    'if(!Rr(D)||!D.labels.length||studioReview&&!document.getElementById("reviewRooms")?.checked)continue')
+    js = js.replace('H=h!=="original"&&h!=="mep"', 'H=!studioReview&&h!=="original"&&h!=="mep"')
+    return js
 
 
 def adapt(html: str, *, debug: bool = False) -> str:
@@ -117,9 +174,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
         "function jo(){if(Tn())return Ih();",
         _CAMERA + 'function jo(){if(Tn())return Ih();if(k.view==="split"&&!xs())return studioCamera(k.geo.bounds);',
     )
-    # The upstream floor layers hide most of the source image in comparison mode.
-    js = js.replace("u&&(b!=null&&b.visible)?.55:1", "u&&(b!=null&&b.visible)?.05:1")
-    js = js.replace("u&&(b!=null&&b.visible)?.5:", "u&&(b!=null&&b.visible)?.08:")
+    js = _comparison(js)
     js = js.replace("open:!0,walls:!0,rooms:!0", "open:!0,walls:!1,rooms:!1")
     js = js.replace("function GS(){", _CHECKS+"function GS(){")
     js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioGaps(t),ot()")

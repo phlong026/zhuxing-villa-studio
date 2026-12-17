@@ -52,6 +52,20 @@ async function recent(operation, value) {
 function showRecent(exists) {
   el("recent").hidden = el("forget").hidden = !exists;
 }
+// Check original text positions, not the names auto-assigned by the editor.
+function checkRooms(labels, regions) {
+  const missing = [], outside = [];
+  const names = regions.map(()=>[]);
+  for (const {name,at:[x,y]} of labels) {
+    const index = regions.findIndex(region=>region.rects.some(r=>
+      x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h));
+    if (index>=0) names[index].push(name);
+    else if (["庭院","露台","内院","前院","后院","花园","天井"].includes(name)) outside.push(name);
+    else missing.push(name);
+  }
+  const shared = names.filter(group=>group.length>1).map(group=>group.join("、"));
+  return {missing,shared,outside,unnamed:names.filter(group=>!group.length).length};
+}
 function info(showReport) {
   el("infoTitle").textContent = showReport ? "识别明细" : "操作指南";
   el("help").hidden = showReport;
@@ -67,11 +81,25 @@ function info(showReport) {
     }
     line("h3","导入时的识别结果");
     line("p",report.walls+" 段墙体　"+report.doors+" 处门洞　"+report.windows+" 处窗洞"+(report.other ? "　"+report.other+" 处其他开口" : ""));
+    const regions = editor.contentWindow.studioRegions?.();
+    if (regions) {
+      const labels = report.labels || [];
+      line("h3","当前平面 · "+regions.length+" 个闭合区域");
+      if (labels.length) {
+        const {missing,shared,outside,unnamed} = checkRooms(labels,regions);
+        line("p","底图读到 "+labels.length+" 处房名。按原图位置与当前墙线核对，房名仅供参考。");
+        if (missing.length) line("p",missing.join("、")+"未落在闭合区内。请检查断墙、漏墙或房名位置。");
+        for (const group of shared) line("p",group+"落在同一区域。若不是开放空间，请检查隔墙。");
+        if (unnamed) line("p",unnamed+" 个闭合区没有对应房名，请核对是否多画了墙。");
+        if (outside.length) line("p",outside.join("、")+"未围合，室外边界和栏杆需单独核对。");
+        if (labels.some(l=>l.name.includes("挑空"))) line("p","底图含挑空标注。请单独核对楼板开洞，房名不会自动切除楼板。");
+      } else line("p","没有读到可用房名，请对照底图检查分区。");
+    }
     line("h3","建模尺寸");
-    line("p","面宽 "+report.width/1000+" 米（"+(report.estimated?"自动估算":"手动指定")+"），净高 "+report.height/1000+" 米。");
+    line("p","面宽 "+report.width/1000+" 米（"+(report.fromDimension?"图上标注，待确认":report.estimated?"自动估算":"手动指定")+"），净高 "+report.height/1000+" 米。");
     line("h3","请对照底图核查");
     for (const warning of report.warnings) line("p",warning);
-    line("p","以上为导入时的候选数。编辑器可能拆分相交墙段或调整开口，后续手工修改不计入这里。改变识别参数会从底图重新建模。");
+    line("p","墙体和洞口数来自导入时的草稿。编辑器可能拆分相交墙段或调整开口，后续手工修改不计入这里。改变识别参数会从底图重新建模。");
   }
   el("info").showModal();
 }
@@ -83,7 +111,7 @@ function showModel(data, record = null) {
   el("label").hidden = false;
   el("label").classList.toggle("review",!!record);
   el("label").textContent = !record ? "已校示例" :
-    (report.estimated ? "面宽估算 " : "面宽 ") + report.width/1000 + " m · 待校图";
+    (report.fromDimension ? "标注面宽 " : report.estimated ? "面宽估算 " : "面宽 ") + report.width/1000 + " m · 待校图";
   el("result").hidden = !record;
   el("loading").hidden = false;
   el("loadText").textContent = "准备平面与三维视图…";
@@ -228,7 +256,7 @@ async function generate(saved=null) {
     const params = new URLSearchParams({height:Math.round(record.height*1000)});
     if (record.width) params.set("width",Math.round(record.width*1000));
     if (debug) params.set("debug","1");
-    const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(68000)]);
+    const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
     const data = await (await request("/api/recognize?"+params,record.blob,signal)).json();
     if (controller.signal.aborted) return;
     showModel(data,record);

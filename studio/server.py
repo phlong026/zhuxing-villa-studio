@@ -82,8 +82,10 @@ def build(folder, spec, report, debug):
     spec.update(phase="original", autoElec=False)
     report["height"] = spec["height"]
     source.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
-    subprocess.run([sys.executable, "-B", str(ROOT / "scripts/build.py"), str(source),
-                    "-o", str(target)], capture_output=True, check=True, timeout=15)
+    command = [sys.executable, "-B", str(ROOT / "scripts/build.py"), str(source), "-o", str(target)]
+    if not report.get("example"):
+        command.append("--detail-underlay")
+    subprocess.run(command, capture_output=True, check=True, timeout=15)
     html = adapt(target.read_text(encoding="utf-8"), debug=debug)
     css = (STUDIO / "editor.css").read_text(encoding="utf-8")
     js = (STUDIO / "toolbar.js").read_text(encoding="utf-8")
@@ -114,10 +116,10 @@ def recognize(data, query, debug):
         folder = Path(work)
         image = folder / "plan.png"
         prepare(data, image)
-        args = [sys.executable, "-B", str(STUDIO / "recognize.py"), str(image), work]
+        args = [sys.executable, "-B", str(STUDIO / "recognize.py"), str(image), work, "--read-text"]
         if width:
             args.extend(["--width", str(width)])
-        result = subprocess.run(args, capture_output=True, timeout=48, text=True)
+        result = subprocess.run(args, capture_output=True, timeout=73, text=True)
         if result.returncode:
             message = result.stderr.strip().splitlines()[-1:] or [""]
             if not message[0] or message[0][0].isascii() or len(message[0]) > 140 or "/" in message[0]:
@@ -125,6 +127,8 @@ def recognize(data, query, debug):
             raise InputError(message[0])
         spec = json.loads((folder / "spec.json").read_text(encoding="utf-8"))
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        # Preserve OCR anchors separately from the editable room names.
+        report["labels"] = spec["rooms"]
         report["other"] = sum(len(wall.get("openings", [])) for wall in spec["walls"]) - report["doors"] - report["windows"]
         spec.update(name="乡墅平面 · 识别草稿", height=height)
         return build(folder, spec, report, debug)
