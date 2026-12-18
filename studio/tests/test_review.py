@@ -30,6 +30,32 @@ assert.equal(before,JSON.stringify(labels));
         subprocess.run(["node"], input=check+script, text=True, check=True, timeout=10)
 
     @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_zero_spaces_explain_unavailable_area_until_walls_are_fixed(self):
+        js = (Path(__file__).resolve().parents[1] / "app.js").read_text()
+        review = js[js.index("function checkRooms("):js.index("function showModel(")]
+        script = """
+const assert = require('node:assert/strict');
+const elements={}, document={createElement:()=>({})};
+const el=id=>elements[id]??={showModal(){},replaceChildren(){this.lines=[]},
+  append(item){this.lines.push(item.textContent)}};
+const regions=[],editor={contentWindow:{studioRegions:()=>regions}};
+const current={},report={walls:3,doors:0,windows:0,width:12000,height:3200,warnings:[]};
+function details(){info(true);return el('details').lines.join(' ')}
+for(const labels of [[],[{name:'卧室',at:[2000,2000]}]]) {
+  report.labels=labels;
+  const message=details();
+  for(const word of ['0 个闭合区域','墙体未闭合','面积暂不可用','对照底图','待核墙端','画墙'])
+    assert(message.includes(word),message+" missing "+word);
+}
+regions.push({area:16,rects:[{x:0,y:0,w:4000,h:4000}]});
+const repaired=details();
+assert(repaired.includes('1 个闭合区域'));
+assert(repaired.includes('底图读到 1 处房名'));
+assert(!repaired.includes('面积暂不可用'));
+"""
+        subprocess.run(["node"],input=review+script,text=True,check=True,timeout=10)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
     def test_recent_plans_reuse_their_original_scan_mode(self):
         js = (Path(__file__).resolve().parents[1] / "app.js").read_text()
         start = js.index("async function generate(")

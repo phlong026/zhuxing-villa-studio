@@ -26,6 +26,24 @@ class AdapterTests(unittest.TestCase):
         self.assertIn('location.search.includes("debug")&&(window.__designer=', self.html)
         self.assertIn('true&&(window.__designer=', adapt(self.source, debug=True))
 
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_review_excludes_the_same_small_gaps_as_the_status_bar(self):
+        geometry = self.html[self.html.index("function ke("):self.html.index("function T_(")]
+        review = self.html[self.html.index("window.studioRegions="):self.html.index("const studioWall =")]
+        cases = """
+const assert = require('node:assert/strict');
+const window={}, k={rooms:{regions:[]}};
+const region=(area,labels=[])=>({area,labels,rects:[{x:0,y:0,w:1000,h:area*1000}]});
+k.rooms.regions=[region(.2),region(.6),region(.1,['管井']),region(.09,['缝隙'])];
+"""
+        checks = """
+assert.deepEqual(window.studioRegions().map(r=>r.area),[.6,.1]);
+assert.equal(k.rooms.regions.length,4);
+k.rooms.regions=[region(.2)];
+assert.deepEqual(window.studioRegions(),[]);
+"""
+        subprocess.run(["node"], input=geometry+cases+review+checks, text=True, check=True, timeout=10)
+
     def test_inspection_overlay_does_not_add_geometry(self):
         self.assertTrue("studioGaps(t)" in self.html)
         self.assertIn("open:!0,walls:!1,rooms:!1",self.html)

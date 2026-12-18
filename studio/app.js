@@ -105,7 +105,9 @@ function info(showReport) {
     if (regions) {
       const labels = report.labels || [];
       line("h3","当前平面 · "+regions.length+" 个闭合区域");
-      if (labels.length) {
+      if (!regions.length) {
+        line("p","墙体未闭合成可计量的房间，面积暂不可用。点“对照底图”检查外墙。若显示“待核墙端”，可点击定位断点，再用“画墙”补齐缺口。");
+      } else if (labels.length) {
         const {missing,shared,outside,unnamed} = checkRooms(labels,regions);
         line("p","底图读到 "+labels.length+" 处房名。按原图位置与当前墙线核对，房名仅供参考。");
         if (missing.length) line("p",missing.join("、")+"未落在闭合区内。请检查断墙、漏墙或房名位置。");

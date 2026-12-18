@@ -1,6 +1,5 @@
 """Turn an upright floor-plan raster into one editable HouseSpec, in local files."""
 import argparse
-from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import subprocess
@@ -11,21 +10,12 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from rendered_walls import Strip, reconstruct
 from room_labels import dimension_width, project_labels, read_text
 
 
 ANALYZER = Path(__file__).resolve().parents[1] / "scripts" / "analyze.py"
 NO_PLAN = "未识别到有效墙体，请裁出单层户型图，尽量保留清晰的横竖墙线。"
-
-
-@dataclass
-class Strip:
-    axis: int  # 0 horizontal, 1 vertical
-    center: float
-    start: float
-    end: float
-    thickness: float
-    openings: list = field(default_factory=list)
 
 
 def wall_mask(path, work, width, gray, *, retry=False):
@@ -528,23 +518,29 @@ def recognize(source, dest, width, *, use_text=False, furniture=True, vision=Fal
         ratio = im.width / original_size[0]
         gray = np.asarray(im.convert("L"))
         rgb = np.asarray(im.convert("RGB"))
-        if np.median(gray) < 90:
-            gray = 255 - gray
-        # A monochrome print may have dark blue or brown ink. The upstream
-        # neutral-colour extractor would otherwise reject the whole drawing.
-        ink = rgb[gray < 165]
-        if len(ink) and (np.ptp(ink, axis=1) > 24).mean() > .8:
-            drawing = work / "monochrome.png"
-            Image.fromarray(gray).save(drawing)
-            rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
-        for retry in (False, True):
-            try:
-                mask, bounds, outlined = wall_mask(drawing, work, width, gray, retry=retry)
-                core, (x0, y0, x1, y1), thickness = clean_plan(mask, gray, rgb, list(bounds))
-                break
-            except ValueError as exc:
-                if retry or str(exc) != NO_PLAN:
-                    raise
+        rendered = reconstruct(gray, rgb, width)
+        if rendered:
+            joined, (x0, y0, x1, y1), thickness = rendered
+            core = None
+            retry = outlined = False
+        else:
+            if np.median(gray) < 90:
+                gray = 255 - gray
+            # A monochrome print may have dark blue or brown ink. The upstream
+            # neutral-colour extractor would otherwise reject the whole drawing.
+            ink = rgb[gray < 165]
+            if len(ink) and (np.ptp(ink, axis=1) > 24).mean() > .8:
+                drawing = work / "monochrome.png"
+                Image.fromarray(gray).save(drawing)
+                rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
+            for retry in (False, True):
+                try:
+                    mask, bounds, outlined = wall_mask(drawing, work, width, gray, retry=retry)
+                    core, (x0, y0, x1, y1), thickness = clean_plan(mask, gray, rgb, list(bounds))
+                    break
+                except ValueError as exc:
+                    if retry or str(exc) != NO_PLAN:
+                        raise
     span = x1 - x0
     if span < 50:
         raise ValueError(NO_PLAN)
@@ -560,35 +556,38 @@ def recognize(source, dest, width, *, use_text=False, furniture=True, vision=Fal
     scale = width / span
     if (y1 - y0) * scale > 60000:
         raise ValueError("图纸高宽比异常，请只裁取一层后重新上传。")
-    parts = [w for w in strips(mask, max(5, thickness * 1.2))
-             if 40 <= w.thickness * scale <= 650 and (w.end - w.start) * scale >= 240
-             and (w.thickness >= .4 * thickness or (w.end - w.start) * scale >= 1200)]
-    if core is not None:
-        parts = [w for w in parts if (core.T if w.axis else core)[round(w.center), w.start:w.end].any()
-                 or long_partition(w, gray, scale)]
-        candidates = list(strips(core, thickness * 1.2))
-        for w in candidates:
-            if not (.3 * thickness <= w.thickness <= 1.4 * thickness and
-                    w.end - w.start > 1.7 * thickness):
-                continue
-            aligned = [p for p in parts if p.axis == w.axis and abs(p.center-w.center) < .5 * thickness]
-            if any(p.start < w.end and w.start < p.end for p in aligned):
-                continue
-            anchored = any(p.axis != w.axis and p.start <= w.center <= p.end
-                           and min(abs(w.start-p.center), abs(w.end-p.center)) < thickness for p in parts)
-            if aligned or w.end-w.start > 5 * thickness or (anchored and any(
-                    p.axis == w.axis and p is not w and abs(p.center-w.center) < 1.5 and
-                    abs(p.thickness-w.thickness) < 2 for p in candidates)):
-                parts.append(w)
-    parts = [w for w in parts if (x0 <= w.center <= x1 if w.axis else y0 <= w.center <= y1)
-             and (y0 <= w.start <= y1 if w.axis else x0 <= w.start <= x1)]
-    if len(parts) > 280 or len(parts) < 3 or len({w.axis for w in parts}) != 2:
-        raise ValueError(NO_PLAN)
+    if rendered:
+        parts = joined
+    else:
+        parts = [w for w in strips(mask, max(5, thickness * 1.2))
+                 if 40 <= w.thickness * scale <= 650 and (w.end - w.start) * scale >= 240
+                 and (w.thickness >= .4 * thickness or (w.end - w.start) * scale >= 1200)]
+        if core is not None:
+            parts = [w for w in parts if (core.T if w.axis else core)[round(w.center), w.start:w.end].any()
+                     or long_partition(w, gray, scale)]
+            candidates = list(strips(core, thickness * 1.2))
+            for w in candidates:
+                if not (.3 * thickness <= w.thickness <= 1.4 * thickness and
+                        w.end - w.start > 1.7 * thickness):
+                    continue
+                aligned = [p for p in parts if p.axis == w.axis and abs(p.center-w.center) < .5 * thickness]
+                if any(p.start < w.end and w.start < p.end for p in aligned):
+                    continue
+                anchored = any(p.axis != w.axis and p.start <= w.center <= p.end
+                               and min(abs(w.start-p.center), abs(w.end-p.center)) < thickness for p in parts)
+                if aligned or w.end-w.start > 5 * thickness or (anchored and any(
+                        p.axis == w.axis and p is not w and abs(p.center-w.center) < 1.5 and
+                        abs(p.thickness-w.thickness) < 2 for p in candidates)):
+                    parts.append(w)
+        parts = [w for w in parts if (x0 <= w.center <= x1 if w.axis else y0 <= w.center <= y1)
+                 and (y0 <= w.start <= y1 if w.axis else x0 <= w.start <= x1)]
+        if len(parts) > 280 or len(parts) < 3 or len({w.axis for w in parts}) != 2:
+            raise ValueError(NO_PLAN)
+        blue = (rgb[:, :, 2].astype(int) - rgb[:, :, 0] > 25) & (rgb[:, :, 1] > 100)
+        joined = connect(parts, gray, scale, (x0, y0, x1, y1), blue=blue if core is not None else None)
+        if core is not None:
+            joined = supported_walls(joined, scale)
     walls = []
-    blue = (rgb[:, :, 2].astype(int) - rgb[:, :, 0] > 25) & (rgb[:, :, 1] > 100)
-    joined = connect(parts, gray, scale, (x0, y0, x1, y1), blue=blue if core is not None else None)
-    if core is not None:
-        joined = supported_walls(joined, scale)
     for w in joined:
         if core is not None:
             w.openings = [result for a, b, kind in w.openings
@@ -619,6 +618,8 @@ def recognize(source, dest, width, *, use_text=False, furniture=True, vision=Fal
     spec = dict(name="乡墅户型", phase="original", height=3000, walls=walls, rooms=[],
                 underlay=dict(image=str(source.resolve()), mmPerPx=scale * ratio, x=-x0*scale, y=-y0*scale))
     warnings = []
+    if rendered:
+        warnings.append("按重复墙带与门窗线补接，需核对敞开通道、挑空和外墙转角。")
     if retry:
         warnings.append("细线墙二次识别结果为待核草稿。请对照底图核对外墙闭合、面宽范围及门窗。")
     if max(original_size) < 1000:

@@ -86,7 +86,7 @@ requestAnimationFrame(()=>{
 # Compare only in the interactive viewport. Reuse the same world transform,
 # wall solids, opening coordinates and hit targets as the native drawing.
 _CHECKS = """
-window.studioRegions=()=>k.rooms.regions.map(r=>({area:r.area,rects:r.rects}));
+window.studioRegions=()=>k.rooms.regions.filter(Rr).map(r=>({area:r.area,rects:r.rects}));
 const studioWall = {kind:"part",fill:"rgba(0,186,147,.34)",stroke:"#00ac87"};
 function studioOpening(ctx,wall,op,start,end,px,selected) {
   ctx.save();
