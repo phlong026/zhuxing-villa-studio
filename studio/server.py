@@ -117,6 +117,8 @@ def recognize(data, query, debug):
         image = folder / "plan.png"
         prepare(data, image)
         args = [sys.executable, "-B", str(STUDIO / "recognize.py"), str(image), work, "--read-text"]
+        if not number(query, "furniture", 0, 1, 1):
+            args.append("--no-furniture")
         if width:
             args.extend(["--width", str(width)])
         result = subprocess.run(args, capture_output=True, timeout=73, text=True)

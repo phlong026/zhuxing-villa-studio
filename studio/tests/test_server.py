@@ -83,6 +83,16 @@ class Workflow(unittest.TestCase):
         spec = json.loads(data['editor'].split('window.__PRESET__=',1)[1].split('</script>',1)[0].rstrip(';'))["spec"]
         report = data["report"]
         self.assertNotIn("example", report)
+        self.assertEqual(len(spec["furniture"]), report["furniture"]["count"])
+        self.assertEqual({f["key"] for f in spec["furniture"]} & {"sofa","chair","wardrobe","bed15","longTable"},
+                         {"sofa","chair","wardrobe","bed15","longTable"})
+        self.assertEqual(spec["furniture"][0]["at"],report["furniture"]["objects"][0]["at"])
+        self.assertTrue(spec["studioDetected"])
+        self.assertIn("studioObjectList", data["editor"])
+        empty = server.recognize(image, {"width":["21040"],"furniture":["0"]}, False)
+        raw = empty["editor"].split("window.__PRESET__=",1)[1].split("</script>",1)[0].rstrip(";")
+        self.assertFalse(json.loads(raw)["spec"].get("furniture"))
+        self.assertTrue(empty["report"]["furniture"]["disabled"])
         self.assertGreater(report["doors"], 3)
         self.assertGreater(report["windows"], 3)
         self.assertEqual(report["doors"]+report["windows"]+report["other"],

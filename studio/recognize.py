@@ -478,7 +478,7 @@ def supported_walls(walls, scale):
     return [w for i, w in enumerate(walls) if i in supported or not links[i]]
 
 
-def recognize(source, dest, width, *, use_text=False):
+def recognize(source, dest, width, *, use_text=False, furniture=True):
     # The upstream 3-pixel opening treats enlarged dimension lines as walls.
     # Normalize only the analysis copy; the underlay keeps its original pixels.
     with tempfile.TemporaryDirectory(dir=dest) as folder, Image.open(source) as im:
@@ -604,6 +604,28 @@ def recognize(source, dest, width, *, use_text=False):
     report = dict(width=width, estimated=estimated, fromDimension=bool(dimension),
                   walls=len(walls), doors=len(items)-windows-sum(o["type"] == "hole" for o in items),
                   windows=windows, warnings=warnings)
+    if furniture:
+        from furnish import recognize_furniture
+        # Both views use the full-resolution source and the same underlay transform.
+        with Image.open(source) as original:
+            bgr = cv2.cvtColor(np.asarray(original.convert("RGB")), cv2.COLOR_RGB2BGR)
+        objects, details = recognize_furniture(bgr, spec["underlay"])
+        report["furniture"] = details
+        if objects:
+            # Outdoor furniture can share the same library symbol as an indoor
+            # chair. Use the measured building envelope rather than the image edge.
+            corners = [wall[side] for wall in walls for side in ("a","b")]
+            xs, ys = zip(*corners)
+            for obj in objects:
+                x, y = obj["at"]
+                if (not (min(xs) <= x <= max(xs) and min(ys) <= y <= max(ys))
+                        and obj["key"] in {"outdoorSink","plant","roundTable","stool","chair","armchair","car","suv"}):
+                    obj["opt"] = {"site":True}
+            spec.update(furniture=objects, studioDetected=True)
+        else:
+            warnings.append("未检出明确的图库构件，可在“更多构件”里补充。")
+    else:
+        report["furniture"] = {"count": 0, "disabled": True}
     for name, data in (("spec", spec), ("report", report)):
         (dest / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -614,12 +636,13 @@ if __name__ == "__main__":
     parser.add_argument("dest", type=Path)
     parser.add_argument("--width", type=int)
     parser.add_argument("--read-text", action="store_true", help="使用本机文字识别核对房名与面宽")
+    parser.add_argument("--no-furniture", action="store_true", help="只识别建筑平面和房名")
     args = parser.parse_args()
     if args.width is not None and not 1000 <= args.width <= 60000:
         sys.exit("请检查图纸的实际面宽，单位为毫米。")
     try:
         args.dest.mkdir(exist_ok=True, parents=True)
-        recognize(args.source, args.dest, args.width, use_text=args.read_text)
+        recognize(args.source, args.dest, args.width, use_text=args.read_text, furniture=not args.no_furniture)
     except subprocess.TimeoutExpired:
         sys.exit("识别超时，请裁出单层户型图后重试。")
     except ValueError as exc:

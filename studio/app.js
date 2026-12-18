@@ -81,6 +81,14 @@ function info(showReport) {
     }
     line("h3","导入时的识别结果");
     line("p",report.walls+" 段墙体　"+report.doors+" 处门洞　"+report.windows+" 处窗洞"+(report.other ? "　"+report.other+" 处其他开口" : ""));
+    const furniture = report.furniture;
+    if (furniture && !furniture.disabled) {
+      const counts = new Map();
+      for (const item of furniture.objects) counts.set(item.name,(counts.get(item.name)||0)+1);
+      line("h3","图库构件 · "+furniture.count+" 件");
+      if (counts.size) line("p",[...counts].map(([name,n])=>name+(n>1?" × "+n:"")).join("、"));
+      line("p","从 "+furniture.catalogCount+" 个内置构件中匹配。高度按图库默认值，尺寸和朝向请对照底图。打开“构件清单”可逐件选中、换型。");
+    }
     const regions = editor.contentWindow.studioRegions?.();
     if (regions) {
       const labels = report.labels || [];
@@ -112,6 +120,7 @@ function showModel(data, record = null) {
   el("label").classList.toggle("review",!!record);
   el("label").textContent = !record ? "已校示例" :
     (report.fromDimension ? "标注面宽 " : report.estimated ? "面宽估算 " : "面宽 ") + report.width/1000 + " m · 待校图";
+  if (record && report.furniture?.count) el("label").textContent+=" · "+report.furniture.count+" 件构件";
   el("result").hidden = !record;
   el("loading").hidden = false;
   el("loadText").textContent = "准备平面与三维视图…";
@@ -194,6 +203,7 @@ async function selectFile(input, page=1, preset=null) {
     for (let i=1;i<=Math.min(pages,9999);i++) el("page").add(new Option(i+" / "+pages,i,false,i===page));
     el("width").value = preset?.width ?? "";
     el("height").value = preset?.height ?? "3.2";
+    if (preset) el("furniture").checked = preset.furniture !== false;
     el("drop").hidden = true;
     el("preview").hidden = false;
     layoutPreview();
@@ -249,11 +259,14 @@ async function generate(saved=null) {
   }
   const controller = new AbortController();
   task = controller;
-  setBusy(true,"正在识别墙体与门窗，生成三维模型…");
+  // Records predating object recognition must reopen under the same plan ID.
+  const furniture = saved ? saved.furniture === true : el("furniture").checked;
+  setBusy(true,furniture ? "正在识别墙体、门窗和图库构件…" : "正在识别墙体与门窗…");
   problem();
   try {
-    const record = saved || {name:file.name,blob:await croppedImage(),width,height};
+    const record = saved || {name:file.name,blob:await croppedImage(),width,height,furniture};
     const params = new URLSearchParams({height:Math.round(record.height*1000)});
+    if (!furniture) params.set("furniture","0");
     if (record.width) params.set("width",Math.round(record.width*1000));
     if (debug) params.set("debug","1");
     const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
@@ -284,7 +297,7 @@ importer.onclose = ()=>{
   bitmap?.close();
   bitmap=null;crop=null;start=null;file=null;
   el("preview").hidden=true;el("drop").hidden=false;el("width").value="";
-  el("height").value="3.2";setBusy(false);
+  el("height").value="3.2";el("furniture").checked=true;setBusy(false);
 };
 el("go").onclick = ()=>generate();
 el("file").onchange = e=>{

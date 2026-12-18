@@ -53,3 +53,32 @@ body.show-tools:not(.studio-sizing) #leftPanel{display:flex!important;flex-direc
 #studioAutoFade { gap:5px; white-space:nowrap }
 #studioAutoFade[aria-pressed=true]:enabled { color:#09664f; background:#e2f4ed; border-color:#a3d7c7 }
 #studioAutoFade:disabled { opacity:.48; cursor:default }
+#studioObjectTools,#studioExitCeiling{position:absolute;bottom:52px;left:14px;z-index:2;display:flex;align-items:center;gap:6px;padding:7px 10px;background:#fff;color:#185846;border:1px solid #d2e1dc;border-radius:8px;box-shadow:0 2px 8px #16332b0d;font:inherit;font-weight:600;font-size:12px;cursor:pointer}
+#studioObjectList b{border-radius:5px;background:#e4f4ec;padding:1px 5px;font-size:12px}
+#studioObjectTools{padding:2px 10px 2px 3px;gap:9px;cursor:default}
+#studioObjectTools label{display:flex;gap:4px;align-items:center;color:#536561;cursor:pointer}
+#studioObjectTools input{margin:0;accent-color:var(--accent)}
+#studioObjectList{display:flex;align-items:center;gap:5px;color:inherit;font:inherit;border:0;background:none;padding:5px 7px;border-radius:6px;cursor:pointer}
+#studioExitCeiling{bottom:94px}
+#pane2d.reviewing #studioObjectTools label{display:none}
+#pane2d.reviewing #studioObjectTools{padding-right:3px}
+#studioExitCeiling[hidden],.studio-sizing #studioObjectTools,.studio-sizing #studioExitCeiling{display:none}
+#studioObjects{width:min(500px,92vw);max-height:86vh;border:1px solid #dce6e3;border-radius:15px;padding:18px 20px;background:white;color:var(--text);box-shadow:0 20px 70px #152f2c30;margin:auto}
+#studioObjects::backdrop{background:#122f2c40}
+#studioObjects button{color:inherit;background:transparent;border:none;cursor:pointer;font:inherit;text-align:left}
+.so-head,.so-tools,.so-row,.so-row button:first-child{display:flex;align-items:center;gap:12px}
+.so-head{justify-content:space-between;font-size:17px}
+#studioObjects .so-head button{font-size:22px}
+.so-tools{margin:12px 0 8px}
+#studioObjects .so-tools input{flex:1;min-width:80px;padding:9px 10px;border:1px solid #c8dad4;border-radius:7px;font-size:14px}
+#studioObjects p{margin:6px 0 12px;color:#627672;font-size:12px;line-height:1.6}
+.so-list{max-height:min(50vh,480px);overflow:auto;overscroll-behavior:contain;font-size:14px}
+.so-row{border-top:1px solid #edf0ef;padding:3px 8px}
+.so-row.selected,.so-row:hover,#studioObjectList:hover{background:#edf7f3}
+.so-row button:first-child{flex:1;padding:6px}
+.so-row canvas{width:44px;height:44px}
+.so-row small{display:block;color:#637471;font-size:12px;margin-top:4px}
+#studioObjects .so-row button:nth-child(2),#studioObjects .so-tools button{color:#106250;background:#e3f1ea;font-size:13px;padding:6px 10px;border-radius:6px}
+#reviewLegend .review-items{color:#753cb3;font-weight:600}
+#reviewItems{accent-color:#8243ca}
+@container (max-width:320px){#studioObjectTools{left:8px;font-size:11px;gap:4px}}

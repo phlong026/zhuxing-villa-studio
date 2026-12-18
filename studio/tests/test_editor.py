@@ -44,6 +44,13 @@ assert.deepEqual(looseEnds(p),[])
 """
             subprocess.run(["node"],input=fn+script,text=True,check=True,timeout=10)
 
+    def test_catalog_import_preserves_centres_and_uses_adjustable_geometry(self):
+        for marker in ["WL(n,t.studioDetected?45:120)", "studioItemFirst(i)",
+                       "studioPlanDims", "studioPlanRooms", "d.studioChoices=u.studioChoices", "studioNativeSymbol(t,e,n)",
+                       "studioNativeOutline(t)", "studioFurnitureMin(w,S)", "studioFurnitureMesh(n,k.plan)",
+                       "studioShowCeiling(n)", "studioReviewItems(t)", "studioBindObjects();"]:
+            self.assertTrue(marker in self.html, marker)
+
     def test_comparison_is_optional_and_editable(self):
         js = (STUDIO / "toolbar.js").read_text(encoding="utf-8")
         for control in ("reviewRooms", "reviewOriginal", "reviewOpacity", "reviewLegend"):
@@ -51,7 +58,7 @@ assert.deepEqual(looseEnds(p),[])
         for marker in ("window.studioRegions=", "studioReview&&", "studioOpening:E8",
                        "studioWall:z4", "overlayWorld:Qz,overlayScreen:eH",
                        "uI();if(k.underlay)k.underlay.visible=false;",
-                       'function pm(t){if(k.underlay?.visible&&k.layer==="layout")return null;'):
+                       'function pm(t){if(k.underlay?.visible&&k.layer==="layout"&&!studioShowItems())return null;'):
             self.assertTrue(marker in self.html, marker)
 
     @unittest.skipUnless(shutil.which("node"), "Node is needed for overlay drawing")
@@ -188,7 +195,7 @@ const assert=require('node:assert/strict');
 const L0=true, he={active:false},lt={fov:45,aspect:.8}, zt={enableDamping:true,update(){}};
 const k={geo:{bounds:{w:20994.5,h:11227}},view:"split",plan:{look:{style:"real"}}};
 const Tn=()=>k.plan.look.style==="colorplan",xs=()=>false,ot=()=>false,tc=()=>false;
-const Ll=()=>({}),lS=()=>({lo:0,hi:3.35}),Ih=()=>({r:350,p:.0006,t:0});
+const studioFitBounds=()=>k.geo.bounds,Ll=()=>({}),lS=()=>({lo:0,hi:3.35}),Ih=()=>({r:350,p:.0006,t:0});
 const buttons=["bird","top","fp"].map(cam=>({dataset:{cam},classList:{toggle(){}},
   setAttribute(key,value){this[key]=value}}));
 const document={querySelectorAll(){return buttons}}, reset={},ye=()=>reset;

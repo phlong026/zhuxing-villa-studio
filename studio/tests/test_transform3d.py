@@ -13,7 +13,7 @@ class Transform3D(unittest.TestCase):
         template = (STUDIO.parent / "assets/template.html").read_text()
         geometry = template[template.index("function Os("):template.index("function ji(")]
         geometry += template[template.index("function ke("):template.index("function T_(")]
-        script = 'const gu=w=>w.status!=="removed";\n' + geometry
+        script = 'const gu=w=>w.status!=="removed",Ht={};\n' + geometry
         for path in ("sizing-openings.js", "sizing.js", "transform3d.js", "tests/transform3d_cases.js"):
             script += "\n" + (STUDIO / path).read_text()
         subprocess.run(["node"], input=script, text=True, check=True, timeout=25)

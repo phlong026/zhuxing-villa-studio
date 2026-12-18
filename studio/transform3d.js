@@ -54,6 +54,12 @@ function studioEditOpening(base,plan,id,patch) {
   }
 }
 
+// Thin catalogue pieces include 15 mm thermostats and 40 mm wall panels.
+function studioFurnitureMin(item,field) {
+  if (field==="h") return 5;
+  return Ht[item.key]?.[field]<100 ? 5 : 100;
+}
+
 // Every pointer preview is an absolute edit measured in mm from the drag start.
 function studioTransform3D(base,sel,patch) {
   const {kind,id}=sel||{};
@@ -83,7 +89,7 @@ function studioTransform3D(base,sel,patch) {
     const item=base.plan.furniture.find(item=>item.id===id);
     if (!item) throw Error("未找到该家具。");
     if (["w","d","h"].includes(field)) {
-      const min=field==="h"?5:100;
+      const min=studioFurnitureMin(item,field);
       if (patch[field]<min || patch[field]>60000) throw Error("家具尺寸须在 "+min+" 至 60,000 mm 之间。");
     } else if (!keys.length || !keys.every(key=>key==="x" || key==="y")) {
       throw Error("不支持的家具修改参数。");

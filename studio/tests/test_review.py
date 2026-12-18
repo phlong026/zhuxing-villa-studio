@@ -28,3 +28,24 @@ assert.deepEqual(checkRooms(labels,split), {
 assert.equal(before,JSON.stringify(labels));
 """
         subprocess.run(["node"], input=check+script, text=True, check=True, timeout=10)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_recent_plans_reuse_their_original_scan_mode(self):
+        js = (Path(__file__).resolve().parents[1] / "app.js").read_text()
+        start = js.index("async function generate(")
+        generate = js[start:js.index('el("import").onclick', start)]
+        script = """
+const assert = require("node:assert/strict");
+let busy=false, task, url, debug=false;
+const el=()=>({value:"3.2",checked:true}), importer={close(){}};
+const problem=e=>{if(e)throw Error(e)}, showModel=()=>{}, setBusy=()=>{};
+const request=async path=>{url=path;return {json:async()=>({})}};
+(async()=>{
+  for(const record of [{},{furniture:false},{furniture:true}]) {
+    await generate({...record,height:3.2,width:21.04});
+    assert.equal(new URLSearchParams(url.split("?")[1]).get("furniture"),
+      record.furniture===true ? null : "0");
+  }
+})();
+"""
+        subprocess.run(["node"],input=generate+script,text=True,check=True,timeout=10)

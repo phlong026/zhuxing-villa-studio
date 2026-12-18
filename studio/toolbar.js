@@ -39,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="review-options">
         <label>底图<input id="reviewOpacity" type="range" min="0.15" max="1" step="0.05" value="0.8" aria-label="底图透明度"></label>
         <label><input type="checkbox" id="reviewRooms">房名</label>
+        <label class="review-items"><input type="checkbox" id="reviewItems" checked>构件</label>
         <button id="reviewOriginal" type="button" aria-label="按住查看原图">按住看原图</button>
       </div>
     </div>`);
@@ -65,6 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   $("#reviewOpacity").oninput=refresh;
   $("#reviewRooms").onchange=refresh;
+  $("#reviewItems").onchange=refresh;
   const more = control("studioTools","更多构件",'<path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/>',()=>{
     const visible = document.body.classList.toggle("show-tools");
     more.classList.toggle("on",visible);

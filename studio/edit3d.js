@@ -3,6 +3,75 @@
 let studioDrag3D=null;
 const studioHandles=new Map();
 
+// These native builders use a fixed radius, the shorter side or hard-coded
+// parts on an axis. Scale that axis from the catalogue dimensions, not from a
+// mesh bounding box that may include accessories, cables or open doors.
+const studioFixedPlan=new Set([
+  "barStool","beanbag","bicycle","bike","bin","bubblePendant","ceilLamp",
+  "ceilingFan","ceilingSpeaker","chandelier","clock","coatRack","deskLamp",
+  "elevator","fan","firePit","floorLamp","gardenLamp","gate","hangingChair",
+  "hangingPlant","inGround","lawnLamp","manifold","ottoman","outdoorSet",
+  "palm","parasol","plant","plushToy","projScreen","riser","roundBed",
+  "roundTable","rugRound","screenDivider","showerScreen","showerSet","shrub",
+  "sideTable","stool","tableVase","tank","towelWarmer","tree","vase",
+  "wallTV","waterHeater","wifiAP"
+]);
+const studioFixedHeight=new Set([
+  "bathHeater","bicycle","bike","chair","chaise","clock","elevator","floorHeat",
+  "freeTub","grabBar","laundrySink","outdoorSet","outdoorSofa","pedestalSink",
+  "plushToy","rockingChair","rug","showerSet","squat","sunLounger","toilet",
+  "vanity","yogaMat"
+]);
+
+function studioNativeSize(item) {
+  const preset=Ht[item.key];
+  if (!preset || Ur(item)) return item;
+  const fixed=studioFixedPlan.has(item.type) && (item.w!==preset.w || item.d!==preset.d);
+  const height=(studioFixedHeight.has(item.type) || item.key==="pantryCounter") && item.h!==preset.h;
+  if (!fixed && !height) return item;
+  return {...item,w:fixed?preset.w:item.w,d:fixed?preset.d:item.d,h:height?preset.h:item.h};
+}
+
+function studioFurnitureMesh(item,plan) {
+  const shape=studioNativeSize(item);
+  const group=YM(shape,plan);
+  if (shape!==item) group.scale.set(item.w/shape.w,item.h/shape.h,item.d/shape.d);
+  return group;
+}
+
+function sh(ctx,item,px) {
+  const shape=studioNativeSize(item);
+  if (shape===item) return studioNativeSymbol(ctx,item,px);
+  ctx.save();
+  ctx.scale(item.w/shape.w,item.d/shape.d);
+  studioNativeSymbol(ctx,shape,px);
+  ctx.restore();
+}
+
+// The upstream arc is derived from width and angle alone. 2D draw, hit test
+// and 3D extrusion all share this contour.
+function ya(item) {
+  const points=studioNativeOutline(item);
+  if (item.opt?.shape!=="arcWall") return points;
+  const depth=2*Math.max(...points.map(([,y])=>Math.abs(y)));
+  return depth ? points.map(([x,y])=>[x,y*item.d/depth]) : points;
+}
+
+function studioShowCeiling(item) {
+  return W0.visible || (!G2 && !Tn() && !ot() &&
+    (k.layer==="ceiling" || (k.sel.kind==="furn" && k.sel.id===item.id)));
+}
+
+function studioSyncCeiling() {
+  if (!L0) return;
+  for (const item of k.plan.furniture) {
+    if (!DS(item)) continue;
+    const group=vo.get(item.id)?.g;
+    if (group) LS(group,studioShowCeiling(item));
+  }
+  studioFadeDirty=true;
+}
+
 function studioEditable3D() {
   return k.plan.phase==="original" && k.tool==="select" && !he.active &&
     !ot() && !bo.on && !studioSession && !G2;
@@ -100,6 +169,7 @@ function studioProjectHandles() {
 }
 
 function studioSyncEdit3D(error="") {
+  studioSyncCeiling();
   for (const dot of studioHandles.values()) {
     dot.hidden=true;
     dot.point=null;
@@ -274,7 +344,7 @@ function studioBegin3D(event) {
 
 function studioBindEdit3D() {
   w0("commit",info=>{if (!info?.saved) studioSyncEdit3D();});
-  for (const event of ["select","change","tool","phase"])
+  for (const event of ["select","change","tool","phase","layer"])
     w0(event,()=>studioSyncEdit3D());
   zt.addEventListener("change",studioProjectHandles);
   new ResizeObserver(studioProjectHandles).observe(ln);

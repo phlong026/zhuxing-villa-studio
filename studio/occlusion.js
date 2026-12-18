@@ -8,7 +8,7 @@ function studioGhost(material) {
   if (!studioGhostMaterials.has(material)) {
     const ghost=material.clone();
     ghost.transparent=true;
-    ghost.opacity=material.opacity*.18;
+    ghost.opacity=material.opacity*.28;
     ghost.depthWrite=false;
     studioGhostMaterials.set(material,ghost);
   }
@@ -81,10 +81,14 @@ function studioOccludingWalls() {
   ];
   for (const item of k.plan.furniture) {
     const group=vo.get(item.id)?.g;
-    if (!group?.visible || item.opt?.zone || item.type==="lawn") continue;
+    if (!group?.visible || (DS(item) && !studioShowCeiling(item))) continue;
+    const floor=item.opt?.land || ["lawn","rug","rugRound"].includes(item.type);
+    if (floor && !(k.sel.kind==="furn" && k.sel.id===item.id)) continue;
     group.updateWorldMatrix(true,false);
     for (const [x,z,y] of samples) {
-      point.set(x*item.w/1000,y*item.h/1000,z*item.d/1000).applyMatrix4(group.matrixWorld);
+      // Item sizes already include the axis scaling of a fixed-size symbol.
+      point.set(x*item.w/1000,y*item.h/1000,z*item.d/1000)
+        .divide(group.scale).applyMatrix4(group.matrixWorld);
       screen.copy(point).project(lt);
       if (Math.abs(screen.x)>1 || Math.abs(screen.y)>1 || Math.abs(screen.z)>1) continue;
       const direction=ray.ray.direction.subVectors(point,lt.position);

@@ -20,7 +20,7 @@ def _camera(js: str) -> str:
     hooks = {
         'function jo(){if(Tn())return Ih();':
             controls + 'function jo(){if(Tn())return Ih();if(studioTop)return {...Ih(),p:0};'
-            'if(!xs()&&(!ot()||k.view==="split"))return studioCamera(k.geo.bounds);',
+            'if(!xs()&&(!ot()||k.view==="split"))return studioCamera(studioFitBounds());',
         'const t=Tn()&&!he.active,e=t?dh:':
             'const t=(studioTop||Tn())&&!he.active,e=t?dh:',
         # Leaving walk mode interpolates the FOV without an orbit event.
@@ -63,6 +63,7 @@ requestAnimationFrame(()=>{
     qT();
     studioBindEdit3D();
     studioBindOcclusion();
+    studioBindObjects();
     zt.addEventListener("start",()=>{studioManual=true;});
     k.view="split";
     Vo(jo());
@@ -143,16 +144,17 @@ document.addEventListener("studio-refresh",ct);
 def _comparison(js: str) -> str:
     # Comparison is temporary even if a previous session saved an open underlay.
     js = js.replace('uI();fN()', 'uI();if(k.underlay)k.underlay.visible=false;fN()')
-    # Hidden furniture must not intercept wall/door selection on furnished plans.
+    # Only the objects shown in comparison mode should receive 2D input.
     js = js.replace('function pm(t){',
-                    'function pm(t){if(k.underlay?.visible&&k.layer==="layout")return null;')
+                    'function pm(t){if(k.underlay?.visible&&k.layer==="layout"&&!studioShowItems())return null;')
     # Never paint comparison colors into exported plans, printouts or other floors.
     js = js.replace(
         "const b=k.underlay;u&&!g&&b&&b.visible",
         """const b=k.underlay;
         const studioReview=u&&!g&&b?.visible&&h==="layout";
         const peek=studioReview&&document.getElementById("reviewOriginal")?.dataset.peek==="true";
-        if(studioReview) o.noDims=true;
+        if(studioReview || (u&&!g&&h==="layout"&&document.getElementById("studioPlanDims")?.checked===false))
+          o.noDims=true;
         u&&!g&&b&&b.visible""",
     )
     js = js.replace(
@@ -170,8 +172,36 @@ def _comparison(js: str) -> str:
     js = js.replace('st:z4(D.w,h,u)', 'st:studioReview&&gu(D.w)?studioWall:z4(D.w,h,u)')
     js = js.replace('E8(t,D,X.o,X.s0,X.s1,f,', '(studioReview?studioOpening:E8)(t,D,X.o,X.s0,X.s1,f,')
     js = js.replace('if(!Rr(D)||!D.labels.length)continue',
-                    'if(!Rr(D)||!D.labels.length||studioReview&&!document.getElementById("reviewRooms")?.checked)continue')
+                    'if(!Rr(D)||!D.labels.length||studioReview&&!document.getElementById("reviewRooms")?.checked||!studioReview&&u&&!g&&h==="layout"&&document.getElementById("studioPlanRooms")?.checked===false)continue')
     js = js.replace('H=h!=="original"&&h!=="mep"', 'H=!studioReview&&h!=="original"&&h!=="mep"')
+    return js
+
+
+def _furniture(js: str) -> str:
+    # Snap only shallow raster errors to a wall. Leave larger overlaps visible
+    # for review rather than moving furniture far from the reference image.
+    hooks = {
+        'WL(n),UL(n);': 'WL(n,t.studioDetected?45:120),t.studioDetected||UL(n);',
+        'function WL(t){': 'function WL(t,tolerance=120){',
+        'f<-.5&&f>-120&&': 'f<-.5&&f>-tolerance&&',
+        'const d=X1(u.key,u.at[0],u.at[1],u.rot??0,h);':
+            'const d=X1(u.key,u.at[0],u.at[1],u.rot??0,h);if(u.studioChoices)d.studioChoices=u.studioChoices;',
+        'const p=a1.find(v=>W3(n,v));if(p){':
+            'const p=a1.find(v=>W3(n,v));if(p&&!studioItemFirst(i)){',
+        'function sh(t,e,n){': 'function studioNativeSymbol(t,e,n){',
+        'function ya(t){': 'function studioNativeOutline(t){',
+        'g:YM(n,k.plan)': 'g:studioFurnitureMesh(n,k.plan)',
+        'DS(n)&&LS(s.g,W0.visible)': 'DS(n)&&LS(s.g,studioShowCeiling(n))',
+        '["w","d"].includes(S)?100:': '["w","d"].includes(S)?studioFurnitureMin(w,S):',
+        'const Ll=()=>{const t=k.geo.bounds;': 'const Ll=()=>{const t=studioFitBounds();',
+        'const e=k.geo.bounds,n=Math.max(e.h,e.w/t)': 'const e=studioFitBounds(),n=Math.max(e.h,e.w/t)',
+        'function Ni(t=Re.W,e=Re.H){const n=k.geo.bounds,':
+            'function Ni(t=Re.W,e=Re.H){const n=studioFitBounds(),',
+    }
+    for original, updated in hooks.items():
+        if js.count(original) != 1:
+            raise ValueError(f"上游图库构件适配点发生变化 {original}")
+        js = js.replace(original, updated)
     return js
 
 
@@ -218,7 +248,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
     )
     js = js.replace("opacity:.5,visible:!1,locked:!0", "opacity:.38,visible:!1,locked:!0")
     js = _camera(js)
-    js = _occlusion(adapt_pick(adapt_selection(_comparison(js))))
+    js = _furniture(_occlusion(adapt_pick(adapt_selection(_comparison(js)))))
     down = 'if(t.target!==ln||ys)return;'
     if js.count(down) != 1:
         raise ValueError("上游三维手势适配点发生变化")
@@ -227,7 +257,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
                     'ln.style.cursor=(studioEditable3D()?studioPick3D(t):ef(t,he.active))?')
     # The same geometry is used for edits, previews and checks on the real plan.
     modules = ("sizing-openings.js", "sizing.js", "sizing-editor.js",
-               "transform3d.js", "edit3d-bar.js", "edit3d.js", "occlusion.js")
+               "transform3d.js", "edit3d-bar.js", "edit3d.js", "occlusion.js", "object-list.js")
     controls = "\n".join(Path(__file__).with_name(name).read_text(encoding="utf-8") for name in modules)
     js = js.replace("function GS(){", controls+"\nfunction GS(){")
     js = js.replace("function au(t){", "function au(t){if(studioSession||studioDrag3D)return false;")
@@ -235,7 +265,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
     js = js.replace("function sT(t,e){", "function sT(t,e){if(studioWallLength(t,e))return;")
     js = js.replace("open:!0,walls:!0,rooms:!0", "open:!0,walls:!1,rooms:!1")
     js = js.replace("function GS(){", _CHECKS+"function GS(){")
-    js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioHighlightRooms(t),studioHighlightOpening(t),studioGaps(t),ot()")
+    js = js.replace("overlayScreen:eH,dimLevel:n}),ot()", "overlayScreen:eH,dimLevel:n}),studioHighlightRooms(t),studioHighlightOpening(t),studioReviewItems(t),studioGaps(t),ot()")
     start = js.index("const f4=location.hash.slice(1);")
     end = js.index('ye("#schemeBtn").onclick', start)
     js = js[:start] + _START + js[end:]

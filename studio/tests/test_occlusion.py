@@ -34,7 +34,7 @@ const assert=require('node:assert/strict');
 const kt=new Ra(),cn=new bt(),Yn=new bt(),lt=new Pn(45,1.4,.01,300),vo=new Map();
 const k={view:'split',plan:{height:3200,furniture:[]}},he={active:false},bo={on:false},wl={on:false};
 let studioTop=false,G2=0,top=false,multi=false,orbit;
-const Tn=()=>top,ot=()=>multi,button={setAttribute(key,value){this[key]=value}},
+const Tn=()=>top,ot=()=>multi,DS=()=>false,button={setAttribute(key,value){this[key]=value}},
   ye=()=>button,zt={addEventListener(name,cb){assert.equal(name,'change');orbit=cb}};
 kt.add(cn,Yn);
 const wallMat=new Mn({color:'#ccc'}),capMat=new Mn({color:'#222'});
@@ -140,6 +140,21 @@ group.rotation.y=0;group.position.set(12.438,0,8.948);
 lt.position.set(33.601,27.601,29.456);lt.lookAt(10.52,1.675,5.614);
 orbit();studioUpdateOcclusion();
 assert.deepEqual(faded(),['neighbour']);
+// Background floor finishes must not hide walls until explicitly selected.
+for (const floor of [{type:'rug'},{type:'rugRound'},{type:'lawn'},{opt:{site:true,land:true}}]){
+  const item={...sofa,...floor};
+  k.plan.furniture=[item];k.sel={};
+  assert.deepEqual([...studioOccludingWalls()],[]);
+  k.sel={kind:'furn',id:item.id};
+  assert.deepEqual([...studioOccludingWalls()],['neighbour']);
+}
+// Outdoor chairs and tables are still furniture, even off the ground slab.
+k.plan.furniture=[{...sofa,opt:{site:true}}];k.sel={};
+assert.deepEqual([...studioOccludingWalls()],['neighbour']);
+// The mesh uses preset dimensions internally, but the probes already use
+// edited plan dimensions. Never multiply the camera samples a second time.
+group.scale.set(.15,1,1);
+assert.deepEqual([...studioOccludingWalls()],['neighbour']);
 """
         result = subprocess.run(["node"], input=engine + controls + cases, text=True,
                                 capture_output=True, timeout=12)
