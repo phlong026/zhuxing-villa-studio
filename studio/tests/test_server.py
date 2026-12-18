@@ -97,6 +97,13 @@ class Workflow(unittest.TestCase):
         self.assertEqual(preset["spec"]["rooms"], data["report"]["labels"])
         self.assertTrue(data["report"]["labels"] or any("房名" in s for s in data["report"]["warnings"]))
 
+    def test_facade_opens_the_same_offline_document(self):
+        self.assertIn('href="/facade"', self.fetch('/')[2].decode())
+        status, headers, body = self.fetch('/facade')
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get_content_type(), "text/html")
+        self.assertEqual(body.decode(), server.facade_demo.build())
+
     def test_example_and_static(self):
         self.assertIn('导入户型图', self.fetch('/')[2].decode())
         self.assertTrue(json.loads(self.fetch('/api/example')[2])['report']['example'])

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>筑形 · 乡墅立面选型</title>
+<link rel="icon" href="data:,">
+<style>/* styles */</style>
+</head>
+<body>
+<!-- license -->
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24"><path d="M6 9c-2 .8-4 1.9-4 3.6 0 2.5 4.4 4.4 10 4.4s10-1.9 10-4.4C22 11 20 9.6 18 9M9 14l3 3-3 3M12 3v8m-3-5 3-3 3 3"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="undoArrow" viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 6 6v2M9 5l-5 5 5 5"/></symbol>
+  <symbol id="notice" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
+</svg>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#175d4c"/><path d="m6 16 12-9 12 9m-21-1v12h18V15M14 27V17l4-3 4 3v10" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg>筑形<span>乡墅方案馆</span></div>
+  <nav aria-label="演示流程">
+    <button data-step="0"><i>1</i>选立面</button><b></b>
+    <button data-step="1" disabled><i>2</i>改平面</button><b></b>
+    <button data-step="2" disabled><i>3</i>看三维</button>
+  </nav>
+  <button id="restart"><svg><use href="#reset"/></svg>重新开始</button>
+</header>
+<main>
+  <section id="stage" aria-label="方案展示区">
+    <div id="modelView">
+      <canvas id="scene" aria-label="乡墅三维模型，可旋转和缩放"></canvas>
+      <div class="caption"><span id="styleLabel"></span><h1 id="houseName"></h1></div>
+      <button id="home"><svg><use href="#reset"/></svg>复位视角</button>
+      <div id="viewerTools">
+        <div id="tips"><svg><use href="#orbit"/></svg>拖动旋转　·　滚轮缩放</div>
+        <div id="views" aria-label="立面视角"></div>
+      </div>
+    </div>
+    <div id="draft" hidden>
+      <div class="bar">
+        <div class="seg" id="levels"><button data-level="0">一层平面</button><button data-level="1">二层平面</button></div>
+        <button id="undo"><svg><use href="#undoArrow"/></svg>撤销</button>
+      </div>
+      <svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="可编辑平面图"></svg>
+      <p>拖动绿色手柄调整隔墙　·　外皮总尺寸，前排按轴线标注　·　单位 mm</p>
+    </div>
+    <div id="waiting" role="status">正在准备乡墅模型…</div>
+  </section>
+  <aside>
+    <div class="content">
+      <section id="selection">
+        <h2>选择乡墅立面</h2>
+        <div id="styles">
+          <button data-style="yun"><img alt=""><span>云栖雅院<small>新中式</small></span></button>
+          <button data-style="qing"><img alt=""><span>晴川小筑<small>现代简约</small></span></button>
+        </div>
+        <div class="row"><h3>核对立面特征</h3><button id="all">全部确认</button></div>
+        <div id="features"></div>
+      </section>
+      <section id="edits" hidden>
+        <h2>调整平面布局</h2>
+        <div class="locked"><svg><use href="#lock"/></svg><span id="lockedHouse"></span> · 立面已锁定</div>
+        <h3>前排开间</h3>
+        <div id="wallChoice" class="seg"><button data-id="left"></button><button data-id="right"></button></div>
+        <div class="row"><label for="bay">开间轴线宽度</label><small id="bayRange"></small></div>
+        <div class="number">
+          <button id="less" aria-label="缩小开间">−</button>
+          <input type="number" id="bay" step="1"><span>mm</span>
+          <button id="more" aria-label="加宽开间">＋</button>
+        </div>
+        <div class="row"><label for="depth">整栋进深 <small>两层联动</small></label><b id="depthValue"></b></div>
+        <input id="depth" type="range" min="9600" max="11400" step="100">
+        <div class="rangeEnds"><small>9.6 m</small><small>11.4 m</small></div>
+        <div id="warning" role="alert"></div>
+      </section>
+      <section id="preview" hidden>
+        <h2>三维预览</h2>
+        <div id="sections" class="seg"><button data-view="whole">整栋外观</button><button data-view="0">一层剖视</button><button data-view="1">二层剖视</button></div>
+        <div id="matched"></div>
+      </section>
+      <section id="areas" hidden>
+        <div class="row"><h3 id="areaLabel"></h3><small>净面积</small></div>
+        <div id="summary"></div>
+      </section>
+      <div id="pending">
+        <h4><svg><use href="#notice"/></svg>待确认条件</h4>
+        <p id="assumptions"></p>
+      </div>
+    </div>
+    <footer>
+      <button class="primary" id="proceed"><span>确认立面，生成平面</span><svg><use href="#next"/></svg></button>
+      <p id="footnote"></p>
+    </footer>
+  </aside>
+</main>
+<dialog id="resetDialog">
+  <h2>重新开始选型？</h2>
+  <p>将清除本次两款立面的勾选和改图记录。</p>
+  <form method="dialog"><button value="cancel">取消</button><button class="primary" value="reset">重新开始</button></form>
+</dialog>
+<script>
+"use strict";
+(()=>{
+/* showroom */
+})();
+</script>
+</body>
+</html>

@@ -16,6 +16,7 @@ import fitz
 from PIL import Image, ImageOps
 
 from editor import adapt
+import facade_demo
 
 
 STUDIO = Path(__file__).resolve().parent
@@ -165,6 +166,8 @@ class StudioHandler(BaseHTTPRequestHandler):
         if url.path in STATIC:
             path = STUDIO / STATIC[url.path]
             return self.respond(200, path.read_bytes(), TYPES[path.suffix])
+        if url.path == "/facade":
+            return self.respond(200, facade_demo.build().encode(), TYPES[".html"])
         if url.path == "/health":
             return self.respond(200, {"service": "villa-plan-studio"})
         if url.path == "/api/example":
