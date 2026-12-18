@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>筑形 · 三层乡墅整栋联动</title>
+<link rel="icon" href="data:,">
+<!-- license -->
+<style>/* styles */</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#146552"/><path d="m7 16 11-9 11 9v12H7zM13 28V17l5-4 5 4v11M18 21v7" fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="1.8"/></svg>筑形</div>
+  <h1>三层乡墅 <span>整栋联动</span></h1>
+  <div class="toolbar">
+    <button id="undo" title="撤销 Ctrl / ⌘ Z"><svg viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h10a7 7 0 0 1 7 7v2"/></svg>撤销</button>
+    <button id="redo" title="重做 Ctrl / ⌘ Shift Z"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7v2"/></svg>重做</button>
+    <button id="reset">恢复原案</button>
+    <i></i>
+    <button id="load">打开方案</button><input type="file" accept=".json,application/json" id="file" hidden>
+    <button id="save" class="primary">保存方案</button>
+  </div>
+</header>
+<main>
+  <article id="drawing">
+    <div class="bar"><h2>楼层平面</h2>
+      <div class="seg" id="floors"><button data-floor="0">一层</button><button data-floor="1">二层</button><button data-floor="2">三层</button></div>
+      <button data-expand="drawing" aria-label="展开平面" title="展开或收起平面">⛶</button>
+    </div>
+    <div id="paper">
+      <div id="plan"></div>
+      <div class="zoom"><button id="minus" aria-label="缩小平面">−</button><button id="fit">适配</button><button id="plus" aria-label="放大平面">+</button></div>
+    </div>
+    <div class="hint"><b>↔</b> 拖绿色手柄改整栋尺寸 · 点击楼梯或客厅看局部</div>
+    <div class="levels">
+      <div class="between"><h2>楼层与标高</h2><span id="top"></span></div>
+      <div class="level guide"><span>楼层</span><span>楼面标高</span><span>净高 mm</span><span>板洞面积</span></div>
+      <div id="schedule"></div>
+    </div>
+  </article>
+  <article id="scene">
+    <div class="bar">
+      <h2>三维</h2>
+      <div id="modes" class="seg"><button data-mode="all">整栋</button><button data-mode="explode">分层</button><button data-mode="cut" title="显示当前层与以下各层">剖切</button><button data-mode="one">单层</button></div>
+      <button data-expand="scene" aria-label="展开三维" title="展开或收起三维">⛶</button>
+    </div>
+    <div id="viewport">
+      <iframe id="engine" title="三层乡墅三维视图" allow="fullscreen"></iframe>
+      <div id="loading" role="status">正在生成三层模型…</div>
+      <div class="camera"><button data-focus="stair">楼梯井</button><button data-focus="atrium" id="zone">看挑空</button><button id="reframe">全景</button></div>
+      <div id="viewLabel"></div>
+      <div id="quality" class="seg" title="流畅模式简化家具，精细模式加载原版家具与材质"><button data-precise="false">流畅</button><button data-precise="true">精细</button></div>
+    </div>
+    <div class="hint" id="orbitHint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+  </article>
+  <aside>
+    <section>
+      <div class="between"><h2>整栋改尺</h2><small>单位 mm</small></div>
+      <div id="size"></div>
+      <p>固定西北角，向东、向南调整。楼梯井和电梯井随东墙移动。</p>
+    </section>
+    <section>
+      <div class="between"><h2>二层楼板</h2><button class="link" data-focus="atrium">查看局部 ↗</button></div>
+      <div class="seg wide"><button data-study="false">客厅挑空</button><button data-study="true">补板做书房</button></div>
+      <p id="opening"></p>
+      <label id="lockLine"><input id="lock" type="checkbox">锁定原挑空 4080 × 5880</label>
+      <div id="slabField"></div>
+    </section>
+    <section>
+      <div class="between"><h2>上下层楼梯</h2><button class="link" data-focus="stair">查看局部 ↗</button></div>
+      <div class="seg wide"><button data-start="left">左侧起步</button><button data-start="right">右侧起步</button></div>
+      <div id="rises"></div>
+      <p class="warning">原梯井较紧，踏步及净空需专业复核。</p>
+    </section>
+    <section>
+      <div class="between"><h2>三层房间改尺</h2><button class="link" id="third">查看三层 ↗</button></div>
+      <div id="rooms"></div>
+      <p id="media"></p>
+    </section>
+  </aside>
+</main>
+<footer><span id="status" role="status"></span><span id="extent"></span><span>方案演示 · 不作施工依据</span></footer>
+<div id="notice" role="alert" hidden></div>
+<script id="workbench">/* workspace */</script>
+</body>
+</html>

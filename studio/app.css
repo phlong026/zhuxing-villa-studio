@@ -21,3 +21,6 @@ h1{font-size:21px;line-height:1.5;margin:0 0 4px;letter-spacing:.4px}p{margin:0;
   .title #label.review{display:block;order:1;width:100%}
   .title:has(#label.review) #title{flex:1;min-width:0}
 }
+.actions .building{color:var(--green);font-weight:600;text-decoration:none;white-space:nowrap;background:#edf6f2;border-radius:8px;padding:7px 12px}
+.actions .building:hover{background:#d9eee6}
+@media(max-width:760px){.actions .building{padding:6px;font-size:12px}}

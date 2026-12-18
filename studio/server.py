@@ -80,8 +80,12 @@ def prepare(data, path):
 def build(folder, spec, report, debug):
     source = folder / "spec.json"
     target = folder / "model.html"
-    spec.update(phase="original", autoElec=False)
-    report["height"] = spec["height"]
+    for floor in spec.get("floors") or [spec]:
+        floor.update(phase="original", autoElec=False)
+    if spec.get("floors"):
+        report["heights"] = [floor["height"] for floor in spec["floors"]]
+    else:
+        report["height"] = spec["height"]
     source.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     command = [sys.executable, "-B", str(ROOT / "scripts/build.py"), str(source), "-o", str(target)]
     if not report.get("example"):
@@ -180,6 +184,13 @@ class StudioHandler(BaseHTTPRequestHandler):
         if url.path in STATIC:
             path = STUDIO / STATIC[url.path]
             return self.respond(200, path.read_bytes(), TYPES[path.suffix])
+        if url.path == "/building":
+            from building_demo import build_page
+            try:
+                return self.respond(200, build_page(build).encode(), TYPES[".html"])
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                print("三层样例生成失败", type(exc).__name__, file=sys.stderr)
+                return self.respond(500, {"error": "整栋样例生成失败，请检查工作台版本。"})
         if url.path == "/health":
             return self.respond(200, {"service": "villa-plan-studio"})
         if url.path == "/api/example":

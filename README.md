@@ -25,22 +25,24 @@ python -B studio/server.py --open
 
 也可导入 JPG、PNG、WebP 或 PDF，每次选取一层。没有本地视觉模型时仍可识别墙体、匹配内置图例。详见[工作台使用说明](studio/README.md)。
 
-## 选择版本
+## 在主分支试用整栋联动
 
-| 想试的功能 | 分支 | 启动后的入口 |
-| --- | --- | --- |
-| 彩平识别、墙体闭合、家具校正、二维与三维联动 | [main](https://github.com/phlong026/zhuxing-villa-studio/tree/main) | 首页「导入户型图」 |
-| 用三层样例调面宽、进深和层高，核对楼板洞口 | [feat/villa-whole-building](https://github.com/phlong026/zhuxing-villa-studio/tree/feat/villa-whole-building) | 「三层乡墅联动」或 `/building` |
-| 选择预设立面，或导入多个角度的立面图并比较三套平面 | [feat/villa-facade-demo](https://github.com/phlong026/zhuxing-villa-studio/tree/feat/villa-facade-demo) | 「从立面选房」或「导入立面图」 |
+`main` 同时提供单层识图和整栋联动。启动后，在首页点击「三层乡墅联动」，或直接打开[三层工作台](http://127.0.0.1:8976/building)。整栋页面在新标签页打开，使用内置三层样例。自行导入的户型图仍按单层处理。
 
-两个演示分支独立开发，尚未合入主分支。切换前保存当前方案并停止服务。例如，以下命令打开整栋联动版。
+1. 调整总面宽或某层净高，在平面和三维模型中核对各层尺寸与标高。
+2. 选中二层，在「客厅挑空」和「补板做书房」之间切换，观察楼板洞口和房间变化。
+3. 关闭整栋页面前点「保存方案」，下载 JSON 文件。下次用「打开方案」继续编辑。
+
+## 独立开发的立面演示
+
+立面选房和多角度立面图导入保留在 [feat/villa-facade-demo](https://github.com/phlong026/zhuxing-villa-studio/tree/feat/villa-facade-demo) 分支。要试用立面演示，先保存方案并停止服务，再从仓库根目录执行以下命令。
 
 ```sh
-git switch feat/villa-whole-building
+git switch feat/villa-facade-demo
 python -B studio/server.py --open
 ```
 
-切换到立面版用 `git switch feat/villa-facade-demo`，回到当前版用 `git switch main`。切换后重新启动服务并刷新页面。首发时的单层工作台源码保留在 [feat/general-wall-closure](https://github.com/phlong026/zhuxing-villa-studio/tree/feat/general-wall-closure)。
+刷新首页，选择「从立面选房」或「导入立面图」。回到单层识图和整栋联动时，停止服务，执行 `git switch main`，重新启动并刷新页面。首发时的单层工作台源码保留在 [feat/general-wall-closure](https://github.com/phlong026/zhuxing-villa-studio/tree/feat/general-wall-closure)。
 
 ## 测试与许可
 
