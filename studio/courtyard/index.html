@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-axes="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>溪庭 · 四面一宅｜乡墅方案工作台</title>
+<style>/* styles */</style>
+</head>
+<body>
+<!-- license -->
+<header>
+  <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+    <rect width="36" height="36" rx="9" fill="#174c40"/>
+    <path d="M5 14H31L24 9H12L5 14 M9 17V27H27V17 M14 27V19H22V27 M4 17H32" stroke="#f3e6c9" fill="none" stroke-width="1.5"/>
+  </svg> 溪庭<span>乡墅方案工作台</span></div>
+  <nav><button data-tab="gallery">01　立面识别</button><button data-tab="plans">02　三案平面</button><button data-tab="compare">03　逐角度对照</button></nav>
+  <span class="tag">AI 参考样例 · 概念设计</span>
+</header>
+<main>
+  <section id="gallery">
+    <div class="gallery-layout">
+      <div>
+        <figure class="reference">
+          <img id="hero" alt="溪庭立面效果图">
+          <svg id="boxes" viewBox="0 0 1536 1024" hidden></svg>
+          <figcaption id="caption"></figcaption>
+          <button id="detect">显示识别框</button>
+        </figure>
+        <div id="thumbs"></div>
+      </div>
+      <aside>
+        <small>01　/　选定立面</small>
+        <h1>溪庭 <em>新中式双层住宅</em></h1>
+        <div class="stats"><div><b>12 × 11</b> m<span>面宽 × 进深</span></div><div><b>4</b> 房 <b>3</b> 卫 <b>2</b> 厅<span>一层设老人房</span></div></div>
+        <h3>四张图中能看到什么</h3>
+        <p>两层三开间，灰瓦四坡顶、白墙和深色窗框。中央木门两侧设木柱，二层出挑阳台带金属栏杆。</p>
+        <div class="callout"><strong id="angleTitle"></strong><p id="angleText"></p></div>
+        <p class="fine">人工标定四个墙角，按像素提取门窗候选框。四面合计 18 扇窗、1 樘入户门和 1 处阳台门洞。</p>
+        <h3>需要进一步确认</h3>
+        <p class="fine">12 × 11 米按客户提供的外墙外包尺寸建模。朝向、层高、阳台出挑、房间安排和承重结构无法从效果图确定。</p>
+        <button id="generate" class="primary">确认立面，生成三套平面　→</button>
+      </aside>
+    </div>
+  </section>
+  <section id="plans" hidden>
+    <div class="toolbar">
+      <div><small>02　/　方案推敲</small><h2 id="sheetTitle"></h2></div>
+      <div class="row">
+        <div class="group"><button data-level="0">一层</button><button data-level="1">二层</button></div>
+        <div class="group"><button id="flat">平面图</button><button id="cut">三维剖视</button></div>
+        <button id="export">导出 SVG</button><button id="save">保存可编辑副本</button>
+      </div>
+    </div>
+    <div class="plan-layout">
+      <div id="board">
+        <svg id="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="-1780 -1420 15320 15720" aria-label="可编辑平面图"></svg>
+        <div id="cutFrame" hidden></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <aside>
+        <div class="between"><h3>同一立面 · 三种住法</h3><span class="tag">4 房 3 卫 2 厅</span></div>
+        <div id="options">
+          <button data-option="A"><b>A</b><span>老人套房<small>首层 1 房 2 卫 · 老人房带独卫</small></span></button>
+          <button data-option="B"><b>B</b><span>宽厅会客<small>首层 1 房 1 卫 · 客厅连通玄关</small></span></button>
+          <button data-option="C"><b>C</b><span>双卧同层<small>首层 2 房 1 卫 · 老人房朝南</small></span></button>
+        </div>
+        <p id="details"></p><p id="limits" class="fine"></p>
+        <div class="between"><h3>调整前排开间</h3><button id="undo">撤销</button></div>
+        <div class="row editor">
+          <div class="group"><button data-bay="left">左</button><button data-bay="right">右</button></div>
+          <button id="minus" aria-label="减少 50 毫米">−</button>
+          <label><input type="number" id="width" min="3460" max="4100" step="1" aria-label="开间轴距，毫米"> mm</label>
+          <button id="plus" aria-label="增加 50 毫米">＋</button>
+        </div>
+        <p class="fine" id="notice" role="status"></p>
+        <div id="areas"></div>
+        <button class="primary" id="toCompare">查看四个角度的外观　→</button>
+      </aside>
+    </div>
+  </section>
+  <section id="compare" hidden>
+    <div class="toolbar">
+      <div><small>03　/　原图与模型</small><h2 id="compareTitle"></h2></div>
+      <div class="row"><div class="group" id="views"></div><button id="match">标出偏差</button><button id="reset">复位</button></div>
+    </div>
+    <div class="compare-layout">
+      <figure class="reference"><img id="source" alt="AI 立面原图"><svg id="marks" viewBox="0 0 1536 1024" hidden></svg><figcaption>内置绘图 · 参考原图</figcaption></figure>
+      <figure id="sceneFrame"><figcaption id="modelLabel"></figcaption></figure>
+    </div>
+    <div class="analysis">
+      <div><small>洞口中心平均偏差</small><strong id="errorValue"></strong><p class="fine" id="errorHint"></p></div>
+      <div><h3 id="result"></h3><p id="difference"></p><p class="fine" id="method"></p></div>
+      <button id="back">←　返回改平面</button>
+    </div>
+  </section>
+  <canvas id="stage" hidden></canvas>
+  <div id="error" role="alert" hidden></div>
+  <footer>溪庭　/　两厅指客厅与餐厅。前方暂定为南，室内家具与楼梯为示意。结构、通风、适老净空与场地须另行复核。<span>仅供方案沟通</span></footer>
+</main>
+<script>/* showroom */</script>
+</body></html>

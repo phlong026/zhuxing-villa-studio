@@ -88,7 +88,7 @@ const angles=[
   {label:"左前方",yaw:-36},
   {label:"背立面",yaw:160},
 ];
-function villaViewer(canvas,onOrbit) {
+function villaViewer(canvas,onOrbit,custom) {
   const renderer=new T.Renderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.autoUpdate=false;
@@ -127,6 +127,17 @@ function villaViewer(canvas,onOrbit) {
   function fit(index) {
     angle=index;
     const cut=view!=="whole";
+    if (custom) {
+      camera.clearViewOffset();
+      camera.fov=30;
+      camera.updateProjectionMatrix();
+      if (!cut) {
+        custom.frame(camera,controls,index);
+        controls.update();
+        render();
+        return;
+      }
+    }
     const d=(floors[0].plan.depth-240)/1000;
     const yaw=(cut?-16:angles[index].yaw)*Math.PI/180;
     const pitch=(cut?61:index===1?6:16)*Math.PI/180;
@@ -155,7 +166,7 @@ function villaViewer(canvas,onOrbit) {
   }
   function resize() {
     if (!canvas.clientWidth || !canvas.clientHeight || !house)return;
-    size(canvas.clientWidth,canvas.clientHeight,Math.min(1.75,window.devicePixelRatio));
+    size(canvas.clientWidth,canvas.clientHeight,custom?.pixelRatio?.(canvas)??Math.min(1.75,window.devicePixelRatio));
     fit(angle);
   }
   function load(next,mode) {
@@ -167,8 +178,8 @@ function villaViewer(canvas,onOrbit) {
       });
     }
     floors=next;view=mode;
-    house=villaBuilding(floors,view);
-    if(view==="whole")garden(house,(floors[0].plan.depth-240)/1000);
+    house=(custom?.build??villaBuilding)(floors,view);
+    if(!custom && view==="whole")garden(house,(floors[0].plan.depth-240)/1000);
     instanceMeshes(house);
     scene.add(house);
     renderer.shadowMap.needsUpdate=true;

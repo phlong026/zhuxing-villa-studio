@@ -77,7 +77,7 @@ function fillOpening(group,o,side,classic) {
   }
 }
 
-function walls(parent,model,i,cut) {
+function walls(parent,model,i,cut,makeOpening=fillOpening) {
   const top=cut?1.18:model.plan.height/1000;
   for(const w of model.geo.active) {
     const g=part(parent,"wall-"+i+"-"+w.w.id,w.a.x/1000,0,w.a.y/1000);
@@ -95,14 +95,14 @@ function walls(parent,model,i,cut) {
       if(cut) {
         if (sill && sill<top)box(g,width,.05,.15,x,sill,0,slate);
       } else {
-        fillOpening(part(g,"opening-"+i+"-"+o.id,x,sill,0),o,w.w.exterior,model.plan.style==="yun");
+        makeOpening(part(g,"opening-"+i+"-"+o.id,x,sill,0),o,w.w.exterior,model.plan.style==="yun");
       }
     }
   }
 }
 
-function roof(parent,d,classic) {
-  const g=part(parent,"roof",5.88,6.58,d/2);
+function roof(parent,d,classic,{eave=6.58,rise=2.08,ridge}={}) {
+  const g=part(parent,"roof",5.88,eave,d/2);
   if(!classic){
     const flat=part(g,"flat");
     box(flat,13,.32,d+1.45,0,0,.14,plaster);
@@ -115,7 +115,7 @@ function roof(parent,d,classic) {
     return;
   }
   const hip=part(g,"hip");
-  const x=6.83,z=d/2+.96,y=2.08,r=x-z+.68;
+  const x=6.83,z=d/2+.96,y=rise,r=ridge??(x-z+.68);
   box(hip,x*2-.18,.15,z*2-.18,0,-.16,0,timber);
   box(hip,x*2,.11,z*2,0,-.04,0,slate);
   box(hip,12.66,.14,d+.93,0,-.29,0,bronze);
@@ -170,10 +170,12 @@ function balcony(parent,d,classic) {
   box(g,w,.08,.09,0,.96,1.49,bronze);
 }
 
-function porch(root,d,classic) {
+function porch(root,d,classic,posts) {
   const parent=part(root,"porch");
   for(let j=0;j<3;j++)box(parent,(classic?4.5:5.22)+j*.36,.12,2.14+j*.31,5.88,-.12*(j+1),d+1.04+j*.155,paper);
-  for(const s of [-1,1]) box(parent,.36,.48,.36,5.88+s*(classic?2.06:2.43),0,d+1.46,silver);
+  const x=posts?posts.x/1000:classic?2.06:2.43;
+  const z=posts?posts.y/1000+.12:1.46;
+  for(const s of [-1,1]) box(parent,.36,posts?posts.height/1000:.48,.36,5.88+s*x,0,d+z,posts?stone:silver);
 }
 
 function trim(parent,d,classic) {
@@ -206,16 +208,18 @@ function trim(parent,d,classic) {
   }
 }
 
-function interior(parent,model) {
+function interior(parent,model,place) {
   const wood="#c49768", ivory="#fff9ec", moss="#759287";
   for(const r of model.rooms.regions) {
-    const {x,y,w,h}=r.bb, id=r.labels[0].id;
-    const room=part(parent,id,(x+w/2)/1000,0,(y+h/2)/1000);
+    const placement=place?.(r);
+    const {x,y,w,h}=r.bb, id=placement?.key ?? r.labels[0].id;
+    const room=part(parent,r.labels[0].id,(x+w/2)/1000,0,(y+h/2)/1000);
     const bedroom=["master","guest","senior","bed"].includes(id);
     const floor=bedroom?"#ddbd99":id==="bath"?"#acbfbe":id==="stair"?silver:"#e9decd";
     box(room,w/1000,.035,h/1000,0,-.025,0,floor);
-    const shift=id==="guest"?-.33:id==="study"?-.32:0;
+    const shift=placement?placement.dy/1000:id==="guest"?-.33:id==="study"?-.32:0;
     const g=part(room,"furniture",0,0,shift);
+    if (placement) g.scale.set(placement.sx,1,placement.sy);
     if (bedroom) {
       box(g,1.64,.34,2.08,0,.01,0,wood);
       box(g,1.61,.22,2.03,0,.35,0,ivory);
@@ -238,14 +242,21 @@ function interior(parent,model) {
         box(g,.11,.72,.11,s*.71,0,t*.32,wood);
         box(g,.47,.49,.44,s*.44,0,t*.77,moss);
       }
+    } else if(id==="storage"){
+      box(g,1.9,1.08,.52,0,0,0,wood);
+      for(const x of [-.62,0,.62]) box(g,.6,1,.035,x,.035,.25,ivory);
     } else if(id==="bath"){
       box(g,1.46,.73,.53,0,0,-1.4,ivory);
-      cylinder(g,.24,.17,.49,.51,0,.15,ivory).scale.z=1.36;
+      cylinder(g,.24,.17,.49,(placement?.toiletX ?? 510)/1000,0,.15,ivory).scale.z=1.36;
     } else if(id==="stair"){
       // The low section represents the flight direction, not a rise/run detail.
       const run=model.plan.stair.d/1000-.96;
-      for(let i=0;i<9;i++) for(const s of [-1,1])
-        box(g,1.08,.04+(s===1?9-i:i+1)*.07,run/9,s*.56,0,.96-run/2+(i+.5)*run/9,paper);
+      // In the courtyard section the first tread starts at the landing edge.
+      const start=(placement ? .48 : .96)-run/2;
+      for(let i=0;i<9;i++) for(const s of [-1,1]) {
+        const rise=placement ? (s<0?9-i:10+i)*.06 : .04+(s===1?9-i:i+1)*.07;
+        box(g,1.08,rise,run/9,s*.56,0,start+(i+.5)*run/9,paper);
+      }
       box(g,2.25,.55,.96,0,0,-run/2,stone);
     }
   }
