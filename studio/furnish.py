@@ -1,5 +1,6 @@
 """Find printed objects in the same calibrated pixel frame as the walls."""
 import json
+import math
 from pathlib import Path
 
 import cv2
@@ -115,7 +116,11 @@ def color_symbols(bgr, mm_per_px):
 
 def _box(d):
     w,h = d["width"], d["depth"]
-    if d["rot"]%180:
+    if d["rot"]%90:
+        a = math.radians(d["rot"])
+        c,s = abs(math.cos(a)),abs(math.sin(a))
+        w,h = c*w+s*h,s*w+c*h
+    elif d["rot"]%180:
         w,h = h,w
     return d["cx"]-w/2,d["cy"]-h/2,d["cx"]+w/2,d["cy"]+h/2
 
@@ -162,12 +167,36 @@ def project_items(candidates, transform, shape):
         if hit.get("alternatives"):
             item["studioChoices"] = hit["alternatives"]
         items.append(item)
-        details.append(dict({"name":catalog[key]["name"], **item}, similarity=round(hit["score"],3),
-                            alternatives=hit.get("alternatives",[])))
+        result = {"name":catalog[key]["name"], **item, "alternatives":hit.get("alternatives",[])}
+        if hit.get("vision"):
+            result.update(source="vision", adjusted=hit["adjusted"])
+        else:
+            result["similarity"] = round(hit["score"],3)
+        details.append(result)
     return items,dict(count=len(items),catalogCount=len(catalog),objects=details)
 
 
-def recognize_furniture(bgr, transform):
+def recognize_furniture(bgr, transform, *, vision=False):
     from symbol_match import detect_symbols
     scale = transform["mmPerPx"]
-    return project_items(color_symbols(bgr,scale)+detect_symbols(bgr,scale), transform,bgr.shape)
+    native = color_symbols(bgr,scale)+detect_symbols(bgr,scale)
+    objects, report = project_items(native,transform,bgr.shape)
+    if not vision:
+        return objects,report
+
+    # Avoid a second layout over a sheet with substantial native coverage.
+    stats = dict(status="covered",added=0,adjusted=0)
+    keys = {item["key"] for item in objects}
+    represented = (keys.intersection({"bed12","bed15","bed18","bed20"}) and
+                   keys.intersection({"sofa","loveseat","armchair"}) and len(keys)>=3)
+    if len(objects)<8 or not represented:
+        from vision_furniture import scan, detect
+        rows,stats["status"] = scan(bgr)
+        if rows:
+            proposals = detect(bgr,scale,*rows,native=native)
+            # Native detections always have priority over model guesses.
+            objects,report = project_items(native+proposals,transform,bgr.shape)
+            additions = [o for o in report["objects"] if o.get("source")=="vision"]
+            stats.update(added=len(additions),adjusted=sum(o["adjusted"] for o in additions))
+    report["vision"] = stats
+    return objects, report

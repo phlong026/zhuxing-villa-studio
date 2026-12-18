@@ -49,7 +49,12 @@ if 'floors' in spec:
 else:
     ul = spec.pop('underlay', None)
     if ul and not a.no_underlay: preset['underlay'] = pack_underlay(ul)
-body = json.dumps(preset, ensure_ascii=False, separators=(',', ':'))
+# A fresh model pass may move a corner by a few pixels. Saved edits belong
+# to the source image and calibrated plan, independent of those proposals.
+identity = preset
+if spec.get('studioVisionRun'):
+    identity = {**preset, 'spec': {k:v for k,v in spec.items() if k not in ('furniture','studioDetected')}}
+body = json.dumps(identity, ensure_ascii=False, separators=(',', ':'))
 preset['id'] = hashlib.sha1(body.encode()).hexdigest()[:12]  # 户型变了 id 就变，浏览器不会拿旧存档覆盖新户型
 
 html = open(a.template, encoding='utf-8').read()

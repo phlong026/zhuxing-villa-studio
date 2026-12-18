@@ -66,6 +66,16 @@ function checkRooms(labels, regions) {
   const shared = names.filter(group=>group.length>1).map(group=>group.join("、"));
   return {missing,shared,outside,unnamed:names.filter(group=>!group.length).length};
 }
+function scanPath(furniture) {
+  if (furniture.disabled) return "家具识别已关闭";
+  const vision = furniture.vision;
+  if (!vision) return "仅图例匹配";
+  if (vision.status==="covered") return "图例匹配充分，跳过增强";
+  if (vision.status==="unavailable") return "本机模型未启动，已用图例匹配";
+  if (vision.status==="failed") return "视觉增强失败，已用图例匹配";
+  const mode = vision.status==="partial" ? "视觉增强部分完成" : "本机视觉增强";
+  return mode+" · 补充 "+vision.added+" 件 · 校正 "+vision.adjusted+" 处朝向";
+}
 function info(showReport) {
   el("infoTitle").textContent = showReport ? "识别明细" : "操作指南";
   el("help").hidden = showReport;
@@ -82,10 +92,12 @@ function info(showReport) {
     line("h3","导入时的识别结果");
     line("p",report.walls+" 段墙体　"+report.doors+" 处门洞　"+report.windows+" 处窗洞"+(report.other ? "　"+report.other+" 处其他开口" : ""));
     const furniture = report.furniture;
+    if (furniture?.disabled) line("p",scanPath(furniture));
     if (furniture && !furniture.disabled) {
       const counts = new Map();
       for (const item of furniture.objects) counts.set(item.name,(counts.get(item.name)||0)+1);
       line("h3","图库构件 · "+furniture.count+" 件");
+      line("p",scanPath(furniture));
       if (counts.size) line("p",[...counts].map(([name,n])=>name+(n>1?" × "+n:"")).join("、"));
       line("p","从 "+furniture.catalogCount+" 个内置构件中匹配。高度按图库默认值，尺寸和朝向请对照底图。打开“构件清单”可逐件选中、换型。");
     }
@@ -120,7 +132,10 @@ function showModel(data, record = null) {
   el("label").classList.toggle("review",!!record);
   el("label").textContent = !record ? "已校示例" :
     (report.fromDimension ? "标注面宽 " : report.estimated ? "面宽估算 " : "面宽 ") + report.width/1000 + " m · 待校图";
-  if (record && report.furniture?.count) el("label").textContent+=" · "+report.furniture.count+" 件构件";
+  if (record && report.furniture) {
+    if (!report.furniture.disabled) el("label").textContent+=" · "+report.furniture.count+" 件构件";
+    el("label").textContent+=" · "+scanPath(report.furniture);
+  }
   el("result").hidden = !record;
   el("loading").hidden = false;
   el("loadText").textContent = "准备平面与三维视图…";
@@ -203,7 +218,11 @@ async function selectFile(input, page=1, preset=null) {
     for (let i=1;i<=Math.min(pages,9999);i++) el("page").add(new Option(i+" / "+pages,i,false,i===page));
     el("width").value = preset?.width ?? "";
     el("height").value = preset?.height ?? "3.2";
-    if (preset) el("furniture").checked = preset.furniture !== false;
+    if (preset?.blob) {
+      el("furniture").checked = preset.furniture !== false;
+      el("vision").checked = preset.vision === true;
+      syncVision();
+    }
     el("drop").hidden = true;
     el("preview").hidden = false;
     layoutPreview();
@@ -250,6 +269,9 @@ async function croppedImage() {
   drawImage(c);
   return await new Promise((resolve,reject)=>out.toBlob(blob=>blob ? resolve(blob) : reject(Error("图片处理失败，请缩小图纸。"))));
 }
+function syncVision() {
+  el("vision").disabled = !el("furniture").checked;
+}
 async function generate(saved=null) {
   if (busy) return;
   const width = el("width").value;
@@ -261,21 +283,29 @@ async function generate(saved=null) {
   task = controller;
   // Records predating object recognition must reopen under the same plan ID.
   const furniture = saved ? saved.furniture === true : el("furniture").checked;
-  setBusy(true,furniture ? "正在识别墙体、门窗和图库构件…" : "正在识别墙体与门窗…");
+  const vision = furniture && (saved ? saved.vision === true : el("vision").checked);
+  setBusy(true,vision ? "正在识别户型和家具，本机视觉增强可能需要几分钟…" :
+    furniture ? "正在识别墙体、门窗和图库构件…" : "正在识别墙体与门窗…");
   problem();
   try {
-    const record = saved || {name:file.name,blob:await croppedImage(),width,height,furniture};
+    const record = saved || {name:file.name,blob:await croppedImage(),width,height,furniture,vision};
     const params = new URLSearchParams({height:Math.round(record.height*1000)});
     if (!furniture) params.set("furniture","0");
+    if (vision) {
+      params.set("vision","1");
+      // A fresh import starts a new draft. Reopening reuses its saved edits.
+      if (!saved) record.visionRun=crypto.randomUUID();
+      if (record.visionRun) params.set("visionRun",record.visionRun);
+    }
     if (record.width) params.set("width",Math.round(record.width*1000));
     if (debug) params.set("debug","1");
-    const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(95000)]);
+    const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(vision ? 200000 : 95000)]);
     const data = await (await request("/api/recognize?"+params,record.blob,signal)).json();
     if (controller.signal.aborted) return;
     showModel(data,record);
     importer.close();
     if (!saved && el("remember").checked) {
-      recent("put",record).catch(()=>{el("label").textContent="未留存原图 · 请备份方案";});
+      recent("put",record).catch(()=>{el("label").textContent+=" · 未留存原图，请备份方案";});
     }
   } catch(e) {
     if (!controller.signal.aborted) problem(explain(e));
@@ -297,8 +327,13 @@ importer.onclose = ()=>{
   bitmap?.close();
   bitmap=null;crop=null;start=null;file=null;
   el("preview").hidden=true;el("drop").hidden=false;el("width").value="";
-  el("height").value="3.2";el("furniture").checked=true;setBusy(false);
+  el("height").value="3.2";
+  el("furniture").checked=el("vision").checked=true;
+  syncVision();
+  setBusy(false);
 };
+el("furniture").onchange = syncVision;
+syncVision();
 el("go").onclick = ()=>generate();
 el("file").onchange = e=>{
   if(e.target.files.length) selectFile(e.target.files[0]);

@@ -28,7 +28,7 @@ class Strip:
     openings: list = field(default_factory=list)
 
 
-def wall_mask(path, work, width, gray):
+def wall_mask(path, work, width, gray, *, retry=False):
     """Reuse the upstream ink clustering, keeping pale furniture out of the mask.
 
     For line drawings, join the two edges of a wall *before* analyze.py
@@ -39,11 +39,19 @@ def wall_mask(path, work, width, gray):
     if not ink.any() or ink.mean() > .65:
         raise ValueError(NO_PLAN)
     drawing = path
-    outlined = thick.sum() < ink.sum() * .3
+    solid_fraction = thick.sum() / ink.sum()
+    if retry and not .3 <= solid_fraction < .6:
+        # Retry only mixed prints. Pure outlines already used this path.
+        raise ValueError(NO_PLAN)
+    outlined = retry or solid_fraction < .3
     if outlined:
-        max_gap = 2 * round(gray.shape[1] * 170 / (width or 12000)) + 1
+        # Before we know the outline, a user width can include a terrace or
+        # exclude it. Retry with the default pixel gap, then scale as usual.
+        search_width = 12000 if retry else (width or 12000)
+        max_gap = 2 * round(gray.shape[1] * 170 / search_width) + 1
         length = max(9, 2 * max_gap + 1)
         mask = np.zeros_like(ink)
+        pairs = []
         for plane in (ink, ink.T):
             strokes = cv2.morphologyEx(plane, cv2.MORPH_OPEN, np.ones((1, length), np.uint8))
             bands = cv2.morphologyEx(strokes, cv2.MORPH_CLOSE, np.ones((max_gap, 1), np.uint8))
@@ -52,7 +60,27 @@ def wall_mask(path, work, width, gray):
             counts = cv2.boxFilter(edges, cv2.CV_16U, (1, max_gap), normalize=False)
             glass = cv2.dilate((counts >= 3).astype(np.uint8), np.ones((max_gap, 1), np.uint8))
             bands[glass > 0] = 0
+            if retry:
+                # Require long gaps bounded by real parallel strokes on both
+                # axes. Closing against a cropped page edge is not evidence.
+                gaps = bands & ~strokes
+                bars = [w for w in strips(gaps, max(length, plane.shape[1]//10))
+                        if w.axis == 0 and 3 <= w.thickness <= max_gap
+                        and max_gap/2 < w.center < plane.shape[0]-max_gap/2]
+                centers = [w.center for w in bars]
+                if not centers or max(centers) - min(centers) < 2*max_gap:
+                    raise ValueError(NO_PLAN)
+                pairs.append(bars)
             mask |= bands if plane is ink else bands.T
+        if retry:
+            # Disconnected pairs and a single rectangular border do not
+            # establish an interior wall grid.
+            horizontal, vertical = pairs
+            joints = sum(h.start-max_gap <= v.center <= h.end+max_gap and
+                         v.start-max_gap <= h.center <= v.end+max_gap
+                         for h in horizontal for v in vertical)
+            if len(horizontal) + len(vertical) < 5 or joints < 2:
+                raise ValueError(NO_PLAN)
         if cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).sum() < ink.sum() * .2:
             mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))
         drawing = work / "filled.png"
@@ -478,7 +506,7 @@ def supported_walls(walls, scale):
     return [w for i, w in enumerate(walls) if i in supported or not links[i]]
 
 
-def recognize(source, dest, width, *, use_text=False, furniture=True):
+def recognize(source, dest, width, *, use_text=False, furniture=True, vision=False):
     # The upstream 3-pixel opening treats enlarged dimension lines as walls.
     # Normalize only the analysis copy; the underlay keeps its original pixels.
     with tempfile.TemporaryDirectory(dir=dest) as folder, Image.open(source) as im:
@@ -509,9 +537,14 @@ def recognize(source, dest, width, *, use_text=False, furniture=True):
             drawing = work / "monochrome.png"
             Image.fromarray(gray).save(drawing)
             rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
-        mask, (x0, y0, x1, y1), outlined = wall_mask(drawing, work, width, gray)
-
-    core, (x0, y0, x1, y1), thickness = clean_plan(mask, gray, rgb, [x0, y0, x1, y1])
+        for retry in (False, True):
+            try:
+                mask, bounds, outlined = wall_mask(drawing, work, width, gray, retry=retry)
+                core, (x0, y0, x1, y1), thickness = clean_plan(mask, gray, rgb, list(bounds))
+                break
+            except ValueError as exc:
+                if retry or str(exc) != NO_PLAN:
+                    raise
     span = x1 - x0
     if span < 50:
         raise ValueError(NO_PLAN)
@@ -586,6 +619,8 @@ def recognize(source, dest, width, *, use_text=False, furniture=True):
     spec = dict(name="乡墅户型", phase="original", height=3000, walls=walls, rooms=[],
                 underlay=dict(image=str(source.resolve()), mmPerPx=scale * ratio, x=-x0*scale, y=-y0*scale))
     warnings = []
+    if retry:
+        warnings.append("细线墙二次识别结果为待核草稿。请对照底图核对外墙闭合、面宽范围及门窗。")
     if max(original_size) < 1000:
         warnings.append("图纸分辨率较低，细隔墙与门窗可能丢失。建议换用原图，或裁出主体重新识别。")
     if use_text:
@@ -609,7 +644,15 @@ def recognize(source, dest, width, *, use_text=False, furniture=True):
         # Both views use the full-resolution source and the same underlay transform.
         with Image.open(source) as original:
             bgr = cv2.cvtColor(np.asarray(original.convert("RGB")), cv2.COLOR_RGB2BGR)
-        objects, details = recognize_furniture(bgr, spec["underlay"])
+        objects, details = recognize_furniture(bgr, spec["underlay"],vision=vision)
+        if vision and details["vision"]["status"]!="covered":
+            spec["studioVision"] = True
+            if details["vision"]["status"] in ("failed","unavailable"):
+                warnings.append("本机视觉模型不可用或响应异常，已保留图例匹配结果。")
+            elif details["vision"]["status"] == "partial":
+                warnings.append("局部复查未全部完成，已保留有效识别结果。")
+            if details["vision"]["added"]:
+                warnings.append("请对照底图核对家具轮廓和方向，特别是小件、组椅和贴墙柜。")
         report["furniture"] = details
         if objects:
             # Outdoor furniture can share the same library symbol as an indoor
@@ -637,12 +680,13 @@ if __name__ == "__main__":
     parser.add_argument("--width", type=int)
     parser.add_argument("--read-text", action="store_true", help="使用本机文字识别核对房名与面宽")
     parser.add_argument("--no-furniture", action="store_true", help="只识别建筑平面和房名")
+    parser.add_argument("--vision",action="store_true",help="图例不足时使用本机视觉模型补识别家具")
     args = parser.parse_args()
     if args.width is not None and not 1000 <= args.width <= 60000:
         sys.exit("请检查图纸的实际面宽，单位为毫米。")
     try:
         args.dest.mkdir(exist_ok=True, parents=True)
-        recognize(args.source, args.dest, args.width, use_text=args.read_text, furniture=not args.no_furniture)
+        recognize(args.source, args.dest, args.width, use_text=args.read_text, furniture=not args.no_furniture,vision=args.vision)
     except subprocess.TimeoutExpired:
         sys.exit("识别超时，请裁出单层户型图后重试。")
     except ValueError as exc:

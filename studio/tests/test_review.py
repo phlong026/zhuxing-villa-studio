@@ -1,4 +1,4 @@
-"""Recheck the OCR anchors against the current plan, including manual corrections."""
+"""Import options, recognition results and room labels in the workbench."""
 import shutil
 import subprocess
 import unittest
@@ -36,16 +36,113 @@ assert.equal(before,JSON.stringify(labels));
         generate = js[start:js.index('el("import").onclick', start)]
         script = """
 const assert = require("node:assert/strict");
-let busy=false, task, url, debug=false;
-const el=()=>({value:"3.2",checked:true}), importer={close(){}};
+let busy=false, task, url, timeout, stored, debug=false;
+const crypto=require("node:crypto");
+const file={name:"sample.png"}, importer={close(){}};
+const fields={width:{value:"12"},height:{value:"3.2"},remember:{checked:true},
+  furniture:{checked:true},vision:{checked:true}};
+const el=id=>({...fields[id],validity:{valid:true}});
 const problem=e=>{if(e)throw Error(e)}, showModel=()=>{}, setBusy=()=>{};
 const request=async path=>{url=path;return {json:async()=>({})}};
+const croppedImage=async()=>"blob", recent=async(op,value)=>{stored=value};
+const AbortSignal={timeout:ms=>{timeout=ms},any:()=>{}};
+function check(furniture,vision) {
+  const params=new URLSearchParams(url.split("?")[1]);
+  assert.equal(params.get("furniture"),furniture ? null : "0");
+  assert.equal(params.get("vision"),vision ? "1" : null);
+  assert.equal(timeout,vision ? 200000 : 95000);
+}
 (async()=>{
-  for(const record of [{},{furniture:false},{furniture:true}]) {
+  for(const record of [{},{furniture:false},{furniture:true},
+      {furniture:true,vision:false},{furniture:true,vision:true},{furniture:false,vision:true}]) {
     await generate({...record,height:3.2,width:21.04});
-    assert.equal(new URLSearchParams(url.split("?")[1]).get("furniture"),
-      record.furniture===true ? null : "0");
+    check(!!record.furniture,!!record.furniture && !!record.vision);
+  }
+  assert.equal(stored,undefined);
+  for(const [furniture,vision] of [[true,true],[true,false],[false,true]]) {
+    fields.furniture.checked=furniture;
+    fields.vision.checked=vision;
+    await generate();
+    check(furniture,furniture && vision);
+    if(furniture && vision) {
+      const run=new URLSearchParams(url.split("?")[1]).get("visionRun");
+      assert.equal(run.length,36);
+      assert.equal(stored.visionRun,run);
+      await generate(stored);
+      assert.equal(new URLSearchParams(url.split("?")[1]).get("visionRun"),run);
+      await generate();
+      assert.notEqual(stored.visionRun,run);
+      delete stored.visionRun;
+    }
+    assert.deepEqual(stored,{name:file.name,blob:"blob",width:"12",height:"3.2",
+      furniture,vision:furniture && vision});
   }
 })();
 """
         subprocess.run(["node"],input=generate+script,text=True,check=True,timeout=10)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_actual_scan_status_in_header_and_details(self):
+        js = (Path(__file__).resolve().parents[1] / "app.js").read_text()
+        review = js[js.index("function checkRooms("):js.index("function openImport(")]
+        script = """
+const assert = require('node:assert/strict');
+const elements={},editor={contentWindow:{}},document={createElement:()=>({})};
+const el=id=>elements[id]??={classList:{toggle(){}},showModal(){},
+  replaceChildren(){this.lines=[]},append(item){this.lines.push(item.textContent)}};
+let current, report;
+for (const [status,expected] of [
+  ['ok',['视觉增强','补充 3 件','校正 2 处朝向']],
+  ['partial',['部分完成','补充 3 件','校正 2 处朝向']],
+  ['unavailable',['模型未启动','图例']],
+  ['failed',['增强失败','图例']],
+  ['covered',['图例','跳过增强']],
+  [null,['仅图例']]
+]) {
+  const vision=status ? {status,added:3,adjusted:2} : undefined;
+  showModel({report:{width:12000,height:3200,warnings:[],furniture:{count:0,objects:[],vision}}},
+            {name:"plan.jpg"});
+  info(true);
+  for (const message of [el('label').textContent, el('details').lines.join(' ')]) {
+    for (const term of expected) assert(message.includes(term),message+" missing "+term);
+    if (!['ok','partial'].includes(status)) assert(!message.includes("补充 3 件"));
+  }
+}
+"""
+        subprocess.run(["node"],input=review+script,text=True,check=True,timeout=10)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
+    def test_vision_controls_on_new_and_reimported_plans(self):
+        studio = Path(__file__).resolve().parents[1]
+        html = (studio / "index.html").read_text()
+        self.assertIn("checked", html.split('id="vision"',1)[1].split(">",1)[0])
+        js = (studio / "app.js").read_text()
+        select = js[js.index("async function selectFile("):js.index("function point(")]
+        sync = js[js.index("function syncVision("):js.index("async function generate(")]
+        script = """
+const assert = require("node:assert/strict");
+const fields={},el=id=>fields[id]??={replaceChildren(){},add(){}};
+const problem=e=>{if(e)throw Error(e)},setBusy=()=>{},layoutPreview=()=>{};
+const createImageBitmap=async()=>({width:500,height:700,close(){}}),Option=class {};
+let imageSerial=0,bitmap,file,rotation,crop;
+(async()=>{
+  const input={size:5000,type:"image/png",name:"plan.png"};
+  el("furniture").checked=false;
+  el("vision").checked=true;
+  syncVision();
+  assert.equal(el("vision").disabled,true);
+  el("furniture").checked=true;
+  syncVision();
+  assert.equal(el("vision").disabled,false);
+  el("vision").checked=false;
+  await selectFile(input,1,{width:"21.04",height:"3.3"});
+  assert.equal(el("vision").checked,false,"example should respect manual setting");
+  for(const preset of [{furniture:true,vision:true},{furniture:false,vision:false},
+                        {furniture:true},{}]){
+    await selectFile(input,1,{...preset,blob:input});
+    assert.equal(el("vision").disabled,preset.furniture===false);
+    assert.equal(el("vision").checked,preset.vision===true);
+  }
+})();
+"""
+        subprocess.run(["node"],input=select+sync+script,text=True,check=True,timeout=10)

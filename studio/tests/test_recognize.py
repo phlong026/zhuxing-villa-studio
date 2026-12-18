@@ -70,6 +70,7 @@ class RecognizerTest(unittest.TestCase):
     def test_calibrated_two_room_plan(self):
         spec, report = self.run_plan(plan(), "--width", "10800")
         self.assertEqual((report["walls"], report["doors"], report["windows"]), (5, 2, 1))
+        self.assertFalse(any("待核草稿" in w for w in report["warnings"]))
         self.assertEqual(report["width"], 10800)
         self.assertFalse(report["estimated"])
         bg = spec["underlay"]
@@ -93,6 +94,34 @@ class RecognizerTest(unittest.TestCase):
         self.assertGreaterEqual(report["walls"], 5)
         self.assertGreaterEqual(report["doors"], 1)
         self.assertEqual(report["windows"], 1)
+        self.assertFalse(any("待核草稿" in w for w in report["warnings"]))
+
+    def test_solid_piers_and_thin_outlines_use_original_coordinates(self):
+        image = plan(outline=True)
+        pen = ImageDraw.Draw(image)
+        for x in (80, 360, 773):
+            for y in (45, 518):
+                pen.rectangle((x, y, x+26, y+26), fill="black")
+        for width in (10800, 18000):
+            with self.subTest(width=width):
+                spec, report = self.run_plan(image, "--width", str(width), "--no-furniture")
+                self.assertTrue(any("待核草稿" in w for w in report["warnings"]))
+                self.assertEqual(report["width"], width)
+                self.assertGreaterEqual(report["walls"], 5)
+                bg = spec["underlay"]
+                self.assertAlmostEqual(bg["mmPerPx"], width/720, delta=.05)
+                self.assertAlmostEqual(-bg["x"]/bg["mmPerPx"], 80, delta=1)
+                self.assertAlmostEqual(-bg["y"]/bg["mmPerPx"], 45, delta=1)
+
+    def test_unpaired_grid_lines_with_dark_blocks_are_not_walls(self):
+        image = Image.new("RGB", (900, 630), "white")
+        pen = ImageDraw.Draw(image)
+        for x in (100, 300, 500, 700):
+            pen.line((x, 50, x, 560), fill="black")
+            pen.rectangle((x, 50, x+27, 77), fill="black")
+        for y in (50, 200, 350, 560):
+            pen.line((100, y, 700, y), fill="black")
+        self.run_plan(image, "--width", "12000", "--no-furniture", error=True)
 
     def test_upstream_color_example(self):
         with Image.open(ENTRY.parents[1] / "reference" / "example-input.jpg") as sample:

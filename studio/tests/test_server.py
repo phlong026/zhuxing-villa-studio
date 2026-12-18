@@ -107,6 +107,21 @@ class Workflow(unittest.TestCase):
         self.assertEqual(preset["spec"]["rooms"], data["report"]["labels"])
         self.assertTrue(data["report"]["labels"] or any("房名" in s for s in data["report"]["warnings"]))
 
+    def test_vision_parameter_and_saved_plan_identity(self):
+        from tempfile import TemporaryDirectory
+        def preset_id(folder,x,width,run="first"):
+            data=server.build(folder,dict(name="测试",height=3000,walls=[],rooms=[],
+                studioVision=True,studioVisionRun=run,furniture=[dict(key="chair",at=[x,400])],
+                underlay=dict(image=str(STUDIO/"villa.png"),x=0,y=0,mmPerPx=width/4000)),{},False)
+            return json.loads(data["editor"].split("window.__PRESET__=",1)[1].split("</script>",1)[0].rstrip(";"))["id"]
+        self.assertEqual(self.fetch("/api/recognize?vision=5",self.image)[0],400)
+        with TemporaryDirectory() as temp:
+            folder=Path(temp)
+            first=preset_id(folder,700,21040)
+            self.assertEqual(first,preset_id(folder,705,21040))
+            self.assertNotEqual(first,preset_id(folder,705,18000))
+            self.assertNotEqual(first,preset_id(folder,705,21040,"another"))
+
     def test_example_and_static(self):
         self.assertIn('导入户型图', self.fetch('/')[2].decode())
         self.assertTrue(json.loads(self.fetch('/api/example')[2])['report']['example'])

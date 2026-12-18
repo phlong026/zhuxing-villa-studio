@@ -21,7 +21,7 @@
     <svg viewBox="0 0 36 36" role="img" aria-label="筑形"><rect width="36" height="36" rx="10" fill="#156656"/><path d="m7 16 11-9 11 9v12H7zM13 28V17l5-4 5 4v11M18 21v7" fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="1.8"/></svg>
     <strong>筑形</strong>
   </div>
-  <div class="title"><span id="title">乡墅户型工作台</span><span id="label" hidden></span></div>
+  <div class="title"><span id="title">乡墅户型工作台</span><span id="label" role="status" hidden></span></div>
   <div class="actions">
     <button id="guide" class="ghost">操作指南</button>
     <button id="result" hidden>识别明细</button>
@@ -67,8 +67,11 @@
       <label>楼层净高<span class="field"><input type="number" id="height" min="2" max="6" step="0.01" value="3.2"><span>米</span></span></label>
       <p>从室内地面到天花，默认 3.2 米。</p>
       <label class="check"><input type="checkbox" id="furniture" checked>自动识别家具及图库构件</label>
-      <p>按底图位置生成可编辑模型，导入后可逐件核对或换型。</p>
-      <div class="private"><svg><use href="#shield"/></svg><span>仅本机处理。最近一份图纸和编辑进度保留在当前浏览器。</span></div>
+      <div class="vision-option">
+        <label class="check"><input type="checkbox" id="vision" aria-describedby="visionHint" checked>本机视觉增强</label>
+        <p id="visionHint">适合不同风格的彩平图，耗时较长。模型不可用时自动改用图例匹配。</p>
+      </div>
+      <div class="private"><svg><use href="#shield"/></svg><span>图纸仅在本机处理。增强时只发送给本机模型，不上传云端。</span></div>
       <label class="check"><input type="checkbox" id="remember" checked>保留最近一份图纸</label>
     </div>
   </div>

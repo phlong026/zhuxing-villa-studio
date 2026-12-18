@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import webbrowser
+from uuid import UUID
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -117,11 +118,21 @@ def recognize(data, query, debug):
         image = folder / "plan.png"
         prepare(data, image)
         args = [sys.executable, "-B", str(STUDIO / "recognize.py"), str(image), work, "--read-text"]
-        if not number(query, "furniture", 0, 1, 1):
+        furniture = number(query, "furniture", 0, 1, 1)
+        vision = number(query, "vision", 0, 1, 0) and furniture
+        run = None
+        if vision:
+            if "visionRun" in query:
+                try:
+                    run = str(UUID(query["visionRun"][0]))
+                except ValueError as exc:
+                    raise InputError("无效的识别记录编号。") from exc
+            args.append("--vision")
+        if not furniture:
             args.append("--no-furniture")
         if width:
             args.extend(["--width", str(width)])
-        result = subprocess.run(args, capture_output=True, timeout=73, text=True)
+        result = subprocess.run(args, capture_output=True, timeout=170 if vision else 73, text=True)
         if result.returncode:
             message = result.stderr.strip().splitlines()[-1:] or [""]
             if not message[0] or message[0][0].isascii() or len(message[0]) > 140 or "/" in message[0]:
@@ -129,6 +140,8 @@ def recognize(data, query, debug):
             raise InputError(message[0])
         spec = json.loads((folder / "spec.json").read_text(encoding="utf-8"))
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        if run and spec.get("studioVision"):
+            spec["studioVisionRun"] = run
         # Preserve OCR anchors separately from the editable room names.
         report["labels"] = spec["rooms"]
         report["other"] = sum(len(wall.get("openings", [])) for wall in spec["walls"]) - report["doors"] - report["windows"]
