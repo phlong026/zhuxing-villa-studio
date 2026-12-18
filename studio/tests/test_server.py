@@ -97,6 +97,14 @@ class Workflow(unittest.TestCase):
         self.assertEqual(preset["spec"]["rooms"], data["report"]["labels"])
         self.assertTrue(data["report"]["labels"] or any("房名" in s for s in data["report"]["warnings"]))
 
+    def test_multi_view_workbench_is_served_locally(self):
+        self.assertIn('href="/cases"', self.fetch('/')[2].decode())
+        status, headers, body = self.fetch('/cases')
+        self.assertEqual((status, headers.get_content_type()), (200, "text/html"))
+        self.assertIn('id="upload"', body.decode())
+        self.assertNotIn('/Users/', body.decode())
+        self.assertEqual(self.fetch('/cases', b'file')[0], 404)
+
     def test_facade_opens_the_same_offline_document(self):
         self.assertIn('href="/facade"', self.fetch('/')[2].decode())
         status, headers, body = self.fetch('/facade')

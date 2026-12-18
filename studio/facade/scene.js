@@ -83,7 +83,8 @@ function walls(parent,model,i,cut,makeOpening=fillOpening) {
     const g=part(parent,"wall-"+i+"-"+w.w.id,w.a.x/1000,0,w.a.y/1000);
     g.rotation.y=-Math.atan2(w.u.y,w.u.x);
     const t=w.w.t/1000;
-    const paint=cut&&["left","right"].includes(w.w.id)?"#438471":plaster;
+    const paint=cut&&["left","right"].includes(w.w.id)?"#438471":
+      w.w.exterior && model.plan.paint || plaster;
     for(const {s0,s1} of w.solids)
       box(g,(s1-s0)/1000,top,t,(s0+s1)/2000,0,0,paint);
     for(const {o} of w.ops) {
@@ -101,13 +102,14 @@ function walls(parent,model,i,cut,makeOpening=fillOpening) {
   }
 }
 
-function roof(parent,d,classic,{eave=6.58,rise=2.08,ridge}={}) {
-  const g=part(parent,"roof",5.88,eave,d/2);
+function roof(parent,d,classic,{eave=6.58,rise=2.08,ridge,width=12,tiles}={}) {
+  const g=part(parent,"roof",(width-.24)/2,eave,d/2);
+  g.scale.x=width/12;
   if(!classic){
     const flat=part(g,"flat");
     box(flat,13,.32,d+1.45,0,0,.14,plaster);
     box(flat,12.85,.12,d+1.32,0,-.12,.14,bronze);
-    box(flat,12.18,.1,d+.42,0,.32,0,stone);
+    box(flat,12.18,.1,d+.42,0,.32,0,tiles||stone);
     for(const s of [-1,1]){
       box(flat,12.3,.34,.16,0,.32,s*(d/2+.16),plaster);
       box(flat,.16,.34,d+.2,s*6.06,.32,0,plaster);
@@ -117,13 +119,13 @@ function roof(parent,d,classic,{eave=6.58,rise=2.08,ridge}={}) {
   const hip=part(g,"hip");
   const x=6.83,z=d/2+.96,y=rise,r=ridge??(x-z+.68);
   box(hip,x*2-.18,.15,z*2-.18,0,-.16,0,timber);
-  box(hip,x*2,.11,z*2,0,-.04,0,slate);
+  box(hip,x*2,.11,z*2,0,-.04,0,tiles||slate);
   box(hip,12.66,.14,d+.93,0,-.29,0,bronze);
   // Build four pitched surfaces and the actual raised tile seams on each face.
   function slope(a,b,c,e,steps) {
     const geo=new T.Geometry().setFromPoints([a,b,c,a,c,e].map(p=>new T.Vector(...p)));
     geo.computeVertexNormals();
-    const mesh=new T.Mesh(geo,T.Material(slate,.9,0,{side:T.DoubleSide}));
+    const mesh=new T.Mesh(geo,T.Material(tiles||slate,.9,0,{side:T.DoubleSide}));
     mesh.castShadow=mesh.receiveShadow=true;
     hip.add(mesh);
     for(let i=1;i<steps;i++){
@@ -134,7 +136,7 @@ function roof(parent,d,classic,{eave=6.58,rise=2.08,ridge}={}) {
       const tip=[foot[0],t*y,foot[2]];
       if (a[0]===b[0]) tip[0]=a[0]+t*(e[0]-a[0]);
       else tip[2]=a[2]*(1-t);
-      bar(hip,foot,tip,.026,"#566064");
+      bar(hip,foot,tip,.026,tiles||"#566064");
     }
   }
   for (const s of [-1,1]) {
@@ -149,9 +151,10 @@ function roof(parent,d,classic,{eave=6.58,rise=2.08,ridge}={}) {
   for (const s of [-1,1])bar(hip,[s*(r+.18),y+.08,0],[s*(r+.47),y+.23,0],.12,slate);
 }
 
-function balcony(parent,d,classic) {
+function balcony(parent,d,classic,spec) {
   const w=classic?4.5:5.2;
-  const g=part(parent,"balcony",5.88,0,d+.12);
+  const g=part(parent,"balcony",spec?spec.pos/1000:5.88,0,d+.12);
+  if (spec) g.scale.set(spec.width/(w*1000),1,spec.depth/1550);
   box(g,w,.24,1.55,0,-.24,.775,plaster);
   box(g,w+.04,.06,1.57,0,-.23,.785,bronze);
   const rail=classic?bronze:"#607877";

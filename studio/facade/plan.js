@@ -1,6 +1,6 @@
 // SVG and the studio geometry share millimetres, with north at the top.
 // Room fills, labels and furniture follow the clear bounds after each edit.
-function villaPlan({plan,geo,rooms},level,selectedWall,style,place) {
+function villaPlan({plan,geo,rooms},level,selectedWall,style,place,front) {
   const ink="#303b39", green="#186653", muted="#62716b", paper="#f8f8f5";
   const bounds=geo.bounds;
   const parts=[];
@@ -71,27 +71,36 @@ function villaPlan({plan,geo,rooms},level,selectedWall,style,place) {
   });
 
   const stair=plan.stair;
-  group(`translate(${stair.x} ${stair.y})`);
-  for (let i=0;i<9;i++) path(`M0 ${960+i*(stair.d-960)/9}h${stair.w}`,"#a2ada6");
-  path(`M${stair.w/2} 960V${stair.d}`,muted,42);
-  path(`M${stair.w/4} ${stair.d-210}V550H${stair.w*3/4}V${stair.d-220}m-140-210 140 210 140-210`,muted,25);
-  end();
+  if (stair) {
+    group(`translate(${stair.x} ${stair.y})`);
+    for (let i=0;i<9;i++) path(`M0 ${960+i*(stair.d-960)/9}h${stair.w}`,"#a2ada6");
+    path(`M${stair.w/2} 960V${stair.d}`,muted,42);
+    path(`M${stair.w/4} ${stair.d-210}V550H${stair.w*3/4}V${stair.d-220}m-140-210 140 210 140-210`,muted,25);
+    end();
+  }
 
   const centre=bounds.x+bounds.w/2;
-  group(`translate(${centre} ${bounds.y1})`);
-  if (level) {
-    const width=style==="yun"?4500:5200;
-    rect(-width/2,0,width,1550,"#edece5",muted,28);
-    rect(75-width/2,0,width-150,1475,"none",muted);
-  } else {
+  group(`translate(${front?.pos ?? centre} ${bounds.y1})`);
+  if (front?.steps) {
+    for (let i=2;i>=0;i--) {
+      const width=front.width+300*i;
+      rect(-width/2,0,width,front.depth-560+280*i,"#edece5",muted,24);
+    }
+  } else if (front?.width || (!front && level)) {
+    const width=front?.width ?? (style==="yun"?4500:5200);
+    const depth=front?.depth ?? 1550;
+    rect(-width/2,0,width,depth,"#edece5",muted,28);
+    rect(75-width/2,0,width-150,depth-75,"none",muted);
+    text(0,front?depth/2+100:875,"阳台",305,muted,550);
+  } else if (!front) {
     for (let i=2;i>=0;i--) {
       const width=(style==="yun"?4500:5220)+360*i;
       rect(-width/2,0,width,1990+310*i,"#edece5",muted,24);
     }
     const column=plan.porch?.x??(style==="yun"?2060:2430);
     for (const x of [-column,column]) rect(x-180,(plan.porch?.y??1340)-180,360,360,ink);
+    text(0,1080,"门廊",305,muted,550);
   }
-  text(0,level?875:1080,level?"阳台":"门廊",305,muted,550);
   end();
 
   function leaf(hinge,y,dx,dy) {
@@ -114,8 +123,9 @@ function villaPlan({plan,geo,rooms},level,selectedWall,style,place) {
         for (let i=0;i<panels;i++)
           rect(s0+i*span/panels,i%2?2:-50,span/panels,48,paper,ink,24);
       } else if (o.type==="double") {
-        leaf(s0,-ht,span/2,-span/2);
-        leaf(s1,-ht,-span/2,-span/2);
+        const side=w.exterior==="north"||w.exterior==="east"?1:-1;
+        leaf(s0,side*ht,span/2,side*span/2);
+        leaf(s1,side*ht,-span/2,side*span/2);
       } else if (o.type==="door") {
         // Convert the compass direction to the wall's local normal.
         const normal={east:wall.n.x,west:-wall.n.x,north:-wall.n.y,south:wall.n.y};
@@ -139,7 +149,8 @@ function villaPlan({plan,geo,rooms},level,selectedWall,style,place) {
       parts.push('<g opacity=".82">');
       rect(x-width/2,cy-(compact?402:505),width,compact?800:1010,surface(key),"none",0,55);
       end();
-      text(x,cy-(compact?120:175),labels[0].name,compact?275:322,ink,620);
+      const nameSize=Math.min(compact?275:322,width/labels[0].name.length);
+      text(x,cy-(compact?120:175),labels[0].name,nameSize,ink,620);
       text(x,cy+(compact?123:145),area.toFixed(1)+" m²",compact?235:263,muted);
       text(x,cy+(compact?355:428),dims,Math.min(238,width/(dims.length*.55)),muted);
       continue;
@@ -166,13 +177,16 @@ function villaPlan({plan,geo,rooms},level,selectedWall,style,place) {
   dimension([-bounds.y1,-bounds.y],-920,-210,true);
   end();
   const movable=plan.editable.map(({id})=>geo.walls.get(id));
-  dimension([0,...movable.map(w=>w.a.x),geo.walls.get("east").a.x],bounds.y1+3090,bounds.y1+(level?1640:2680),false);
-  group("translate(12890 930)");
+  const gap=front?front.depth+690:3090;
+  dimension([0,...movable.map(w=>w.a.x),geo.walls.get("east").a.x],bounds.y1+gap,bounds.y1+(front?front.depth+70:level?1640:2680),false);
+  group(`translate(${bounds.x1+1010} 930)`);
   text(0,-520,"N",320,ink,600);
   path("M0 -340L-230 410 0 270 230 410Z",ink,28);
   path("M0 -340L-230 410 0 270Z",ink,18,ink);
   end();
 
+  // A null selection requests a clean drawing for export.
+  if (front && selectedWall===null) return parts.join("");
   for (const {w,a,b,solids} of movable) {
     const active=w.id===selectedWall;
     parts.push(`<g transform="translate(${a.x} ${a.y})" data-wall="${w.id}" style="cursor:ew-resize">`);

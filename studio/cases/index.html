@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>筑形 · 乡墅立面工作台</title>
+<style>/* styles */</style>
+</head>
+<body>
+<!-- license -->
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#184f43"/><path d="M5 17 13 10H27L35 17H5M7 20H33M11 20V30H29V20M16 30V22H24V30" fill="none" stroke="#f7e2b8" stroke-width="1.6"/></svg>筑形<span>乡墅立面工作台</span></div>
+  <nav><button data-page="photos">01　立面校正</button><button data-page="brief">02　客户需求</button><button data-page="plans">03　三案平面</button><button data-page="review">04　外观对照</button></nav>
+  <button id="save" disabled>保存可编辑副本</button>
+</header>
+<main>
+  <div id="status" role="alert" hidden></div>
+  <section id="photos">
+    <div id="start">
+      <div id="drop">
+        <div class="eyebrow">客户案例　 /　 多角度识别</div>
+        <h1>从喜欢的立面<br>开始设计新家</h1>
+        <p>选取同一栋房子的效果图，核对门窗与屋顶，再按实际面宽、进深和居住需求比较三套平面。</p>
+        <button id="choose" class="primary">＋　选择立面图</button>
+        <p class="small">也可拖入 1 至 4 张 JPG、PNG 或 WebP，每张不超过 24 MB。请包含正面图，左右斜视图用于提取对应侧墙。</p>
+      </div>
+      <div class="cover">
+        <svg id="outline" viewBox="0 0 620 414" aria-label="示意立面">
+          <path d="M0 359H620M70 100H550L463 43H157ZM87 108H533M111 108V359H509V108M111 231H509M111 238H509M227 214H393V243H227ZM229 213V181H391V213M250 181V214M270 181V214M290 181V214M310 181V214M330 181V214M350 181V214M370 181V214M237 108V181M383 108V181M237 243V359M383 243V359M266 359V268H354V359M310 268V359M266 181V132H354V181M310 132V181M193 56L146 98M427 56L474 98"/>
+          <g id="windows"><path d="M139 135H212V208H139ZM157 135V208M194 135V208M139 152H157M194 152H212"/></g>
+          <use href="#windows" x="269"/><use href="#windows" y="126"/><use href="#windows" x="269" y="126"/>
+          <path d="M111 371V390M509 371V390M99 381H521M105 387L117 375M503 387L515 375" stroke-width="1"/>
+        </svg>
+        <img id="coverImage" alt="溪庭新中式乡墅正立面" hidden>
+        <button id="sample" hidden>用溪庭四图试一遍　↗</button>
+      </div>
+    </div>
+    <div id="steps"><article><b>01　校正识别框</b>指定图片方向，拖动墙角，补删门窗。</article><article><b>02　确定建房条件</b>用客户尺寸定标，设置层数与房间数。</article><article><b>03　现场改方案</b>调整隔墙、看分层三维，逐图核对外观。</article></div>
+    <div id="calibrate" hidden>
+      <div class="toolbar"><div><div class="eyebrow">01　/　核对原图</div><h2 id="viewTitle"></h2></div>
+        <div class="row"><button id="addPhoto">＋ 补充图片</button><button id="replace">替换此图</button><button id="remove">移除此图</button></div>
+      </div>
+      <div class="split">
+        <div>
+          <div id="picture" class="photo"><img id="original" alt="当前客户效果图"><svg id="overlay" aria-label="墙角和门窗识别框"></svg></div>
+          <div class="hint" id="instructions"></div>
+          <div id="thumbs"></div>
+        </div>
+        <aside>
+          <div class="between"><h3>图片方向</h3><select id="view" aria-label="图片方向"><option value="front">正立面</option><option value="left">左侧面 / 左前</option><option value="right">右侧面 / 右前</option><option value="rear">背立面</option></select></div>
+          <p id="viewHint" class="small"></p>
+          <div class="info"><strong id="found"></strong><p id="confidence" class="small"></p></div>
+          <div class="between"><h3>墙面与门窗</h3><button id="undoBox" class="light">撤销</button></div>
+          <div class="row tools"><button id="corners">调墙角</button><button id="redetect">按墙重测</button><button id="addBox">补画门窗</button></div>
+          <div id="boxList"></div>
+          <div id="boxEditor">
+            <div class="row">
+              <select id="kind" aria-label="门窗类型"><option value="window">窗</option><option value="door">门 / 入户门</option><option value="sliding">玻璃移门</option></select>
+              <select id="storey" aria-label="门窗楼层"><option value="1">一层</option><option value="2">二层</option><option value="3">三层</option></select>
+              <button id="deleteBox" class="light">删除</button>
+            </div>
+            <div id="boxSize" class="small"></div>
+          </div>
+          <p class="small" id="correctionTip"></p>
+          <button class="primary wide" id="toBrief">核对立面，填写客户需求　→</button>
+        </aside>
+      </div>
+    </div>
+    <input id="upload" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden>
+  </section>
+  <section id="brief" hidden>
+    <div class="toolbar"><div><div class="eyebrow">02　/　输入条件</div><h2>这栋房子怎么住</h2></div><button data-go="photos">← 返回校正</button></div>
+    <form id="requirements">
+      <div class="briefGrid">
+        <aside><h3>建房尺寸与家庭需求</h3>
+          <div class="fields">
+            <label>面宽（米）<input id="width" value="12" type="number" min="10" max="18" step=".001" required></label>
+            <label>进深（米）<input id="depth" value="11" type="number" min="9" max="16" step=".001" required></label>
+            <label>楼层<select id="levels"><option value="1">一层</option><option value="2" selected>两层</option><option value="3">三层</option></select></label>
+            <label>每层净高（米）<input id="height" value="3.1" type="number" min="2.6" max="4.5" step=".01" required></label>
+            <label>卧室总数<input id="bedrooms" value="4" type="number" min="1" max="8" required></label>
+            <label>卫生间总数<input id="baths" value="3" type="number" min="1" max="6" required></label>
+          </div>
+          <label>公共空间<select id="halls"><option value="2">两厅 · 客厅、餐厅分设</option><option value="1">一厅 · 客餐厅合用</option></select></label>
+          <label class="check"><input id="senior" type="checkbox" checked>首层设老人房，计入卧室总数</label>
+          <p class="small">支持矩形外墙，面宽 10–18 米、进深 9–16 米。外包尺寸不含阳台、门廊及出檐。房间组合超出可排范围会提示调整。</p>
+        </aside>
+        <aside><h3>锁定可见特征</h3>
+          <div class="fields">
+            <label>屋顶<select id="roof"><option value="hip">四坡顶</option><option value="flat">平屋顶</option></select></label>
+            <label>正面阳台<select id="balcony"><option value="0">无</option><option value="2">二层</option><option value="3">三层</option></select></label>
+            <label>墙面色<input type="color" id="paint" value="#f0ebe1"></label><label>屋面色<input type="color" id="tiles" value="#414948"></label>
+          </div>
+          <div id="balconyFields">
+            <div class="fields">
+              <label>阳台估宽（米）<input type="number" min="1" max="18" step=".01" id="balconyWidth" value="4.5" required></label>
+              <label>出挑（米）<input type="number" min=".5" max="3.5" step=".01" id="balconyDepth" value="1.5" required></label>
+            </div>
+            <label>阳台中心距左端（面宽百分比）<input type="number" id="balconyCenter" value="50" min="0" max="100" required></label>
+            <label class="check"><input id="timber" type="checkbox">阳台两侧木饰柱（外观示意）</label>
+          </div>
+          <div class="info"><strong>从图片读到的线索</strong><p id="observed"></p></div>
+          <p class="small">阳台估宽随面宽变化，手填后固定。色彩、净高、构造和出挑暂定。正面暂按南向，楼板暂按 180 毫米。</p>
+        </aside>
+        <aside id="confirm"><img id="frontPreview" alt="正立面预览"><h3>生成前核对</h3><div id="summary"></div><p id="missing" class="small"></p>
+          <p class="small">房间由规则试排。改尺寸、房间需求或标注会重排三案，请先保存已改墙的副本。</p>
+          <button id="generate" class="primary wide" type="submit">生成三套可编辑平面　→</button>
+        </aside>
+      </div>
+    </form>
+  </section>
+  <section id="plans" hidden>
+    <div class="toolbar"><div><div class="eyebrow" id="given"></div><h2 id="planTitle"></h2></div>
+      <div class="row"><div id="floors" class="row"></div><button id="sectionMode">三维剖视</button><button id="export">导出 SVG</button></div>
+    </div>
+    <div class="split">
+      <div id="board"><svg id="planSvg" xmlns="http://www.w3.org/2000/svg" aria-label="平面编辑区"></svg><div id="sectionFrame" hidden></div><div id="legend" class="small"></div></div>
+      <aside>
+        <div class="between"><h3>三种布局</h3><button data-go="brief" class="light">改需求</button></div>
+        <div id="options"></div>
+        <p id="roomCount"></p>
+        <div class="between"><h3>前排隔墙</h3><button id="undo" class="light">撤销改墙</button></div>
+        <div class="row tools"><button data-wall-id="left">左</button><button data-wall-id="right">右</button><button id="minus">−</button>
+          <input type="number" id="axis" aria-label="隔墙位置，毫米"><button id="plus">＋</button></div>
+        <p id="limit" class="small"></p>
+        <div id="areas"></div>
+        <div id="risks" class="small"></div>
+        <button class="primary wide" id="toReview">与客户原图逐角度对照　→</button>
+      </aside>
+    </div>
+  </section>
+  <section id="review" hidden>
+    <div class="toolbar"><div><div class="eyebrow">04　/　实图与模型</div><h2 id="reviewTitle"></h2></div><div class="row"><div class="row" id="angles"></div><button id="marks">标记偏差</button><button id="reset">复位</button></div></div>
+    <div class="compare">
+      <div class="photo" id="comparePhoto"><img id="referencePhoto" alt="上传原图"><svg id="targets"></svg><small>上传原图</small></div>
+      <div class="photo" id="viewer"><small id="cameraLabel"></small></div>
+    </div>
+    <aside id="results">
+      <div><strong id="errorValue"></strong><p class="small" id="errorHint"></p></div>
+      <div><h3 id="method"></h3><p class="small" id="explain"></p></div>
+      <div class="row"><button id="correction">校正此图</button><button data-go="plans">返回平面</button></div>
+    </aside>
+  </section>
+  <canvas id="canvas" hidden></canvas>
+  <footer><span>图片只在本机浏览器处理 · 保存的副本含原图</span><span>方案沟通用 · 场地、结构、采光、排风与适老净空待复核</span></footer>
+</main>
+<script id="samples" type="application/json">/* samples */</script>
+<script id="data" type="application/json">null</script>
+<script>/* workbench */</script>
+</body></html>

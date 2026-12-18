@@ -131,8 +131,8 @@ function villaViewer(canvas,onOrbit,custom) {
       camera.clearViewOffset();
       camera.fov=30;
       camera.updateProjectionMatrix();
-      if (!cut) {
-        custom.frame(camera,controls,index);
+      if (!cut || custom.frameCut) {
+        (cut?custom.frameCut:custom.frame)(camera,controls,index,floors,view);
         controls.update();
         render();
         return;

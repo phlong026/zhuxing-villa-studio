@@ -1,0 +1,31 @@
+{
+  const check=require("node:assert/strict");
+  check.deepEqual(caseAssign(["right.png","xx.jpeg","背面图.png","左前.jpg"],[]),["right","front","rear","left"]);
+  check.deepEqual(caseAssign(["1左.png","front.png","rear.png","right.png"],[]),["left","front","rear","right"]);
+  check.deepEqual(caseAssign(["bright-front.jpg","right.jpg"],[]),["front","right"]);
+  check.deepEqual(caseAssign(["修改后-正立面.png","rear.png"],[]),["front","rear"]);
+  check.deepEqual(caseAssign(["修改后1.png","后立面.png"],[]),["front","rear"]);
+  check.throws(()=>caseAssign(["front.png"],["front"]),/替换/);
+  check.throws(()=>caseAssign(["a","b","c","d","e"],[]),/4/);
+  const refs=[{view:"front",wall:[[0,0],[1,0],[1,1],[0,1]],openings:[{type:"door",level:1,x:.41,y:.64,w:.18,h:.36}]}];
+  const brief={width:12600,depth:10700,levels:2,height:3100,bedrooms:5,baths:2,halls:2,senior:true,roof:"hip",balcony:0};
+  const key=caseLayoutKey(brief,refs);
+  check.equal(caseLayoutKey({...brief,paint:"#999999",height:3200,roof:"flat"},refs),key);
+  check.notEqual(caseLayoutKey({...brief,width:13000},refs),key);
+  check.notEqual(caseLayoutKey({...brief,bedrooms:4},refs),key);
+  check.notEqual(caseLayoutKey(brief,[{...refs[0],openings:[]}]),key);
+  const shell=caseShell(brief,refs);
+  const projects=caseProjects(brief,shell);
+  const f=projects.B.floors;
+  const a=f[1].plan.editable[0].min;
+  f[1]=caseMove(f[1],"left",a);
+  const saved=caseAxes(projects);
+  const copy=caseProjects(brief,shell);
+  caseReplay(copy,saved);
+  check.equal(copy.B.floors[1].geo.walls.get("left").a.x,a);
+  check.equal(villaSignature(copy.B.floors),villaSignature(shell));
+  check.deepEqual(caseAxes(copy),saved);
+  saved.B[1][0]=0;
+  check.throws(()=>caseReplay(caseProjects(brief,shell),saved),/隔墙/);
+  check.equal(caseErrors(f,{...refs[0],aspect:1.5,pixelWidth:1200,pixelHeight:800}).length,1);
+}
