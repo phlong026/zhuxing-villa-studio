@@ -112,6 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
   hint.id = "editHint";
   hint.textContent = "两侧均可选中和拖动 · 拖蓝点改尺寸 · Esc 取消";
   $("#stSave").before(hint);
+  document.querySelector('[data-exp="3d"]').textContent="3D 画面（完整墙体）";
   document.querySelector('[data-act="exportJson"]').textContent="备份方案 (.json)";
   document.querySelector('[data-act="importJson"]').textContent="打开方案备份…";
 });

@@ -52,7 +52,7 @@ function studioDragPatch({base,sel,field},dx,dy) {
 
 // A handle is projected from the model after geometry, orbit or pane changes.
 // Its plane is also the plane of the drag, so zoom never changes the unit scale.
-function studioHandle(field,label,x,y,height) {
+function studioHandle(field,label,x,y,height,center=null) {
   let dot=studioHandles.get(field);
   if (!dot) {
     dot=document.createElement("span");
@@ -67,6 +67,7 @@ function studioHandle(field,label,x,y,height) {
   }
   dot.title="拖动调整"+label;
   dot.point=new B(x/1000,height/1000,y/1000);
+  dot.center=center;
 }
 
 function studioProjectHandles() {
@@ -80,8 +81,21 @@ function studioProjectHandles() {
     const behind=p.z>=0;
     p.applyMatrix4(lt.projectionMatrix);
     dot.hidden=behind || Math.abs(p.x)>1 || Math.abs(p.y)>1;
-    dot.style.left=(1+p.x)*width/2+"px";
-    dot.style.top=(1-p.y)*height/2+"px";
+    let left=(1+p.x)*width/2,top=(1-p.y)*height/2;
+    if (dot.center) {
+      // Foreshortening can otherwise put the depth handle over the seat.
+      // Leave the centre free for moving, and link the dot to its real edge.
+      const center=dot.center.clone().project(lt);
+      const dx=(p.x-center.x)*width/2,dy=(center.y-p.y)*height/2;
+      const distance=Math.hypot(dx,dy),extra=Math.max(0,22-distance);
+      const angle=Math.atan2(dy,dx);
+      left+=extra*Math.cos(angle);
+      top+=extra*Math.sin(angle);
+      dot.style.setProperty("--leader",extra+"px");
+      dot.style.setProperty("--angle",(angle+Math.PI)+"rad");
+    }
+    dot.style.left=left+"px";
+    dot.style.top=top+"px";
   }
 }
 
@@ -129,9 +143,10 @@ function studioSyncEdit3D(error="") {
       add("x","中心 X",item.x);
       add("y","中心 Y",item.y);
       const a=(item.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-      const height=(vo.get(id)?.g.position.y||0)*1000+item.h;
-      studioHandle("w","宽度",item.x+c*item.w/2,item.y+s*item.w/2,height);
-      studioHandle("d","进深",item.x-s*item.d/2,item.y+c*item.d/2,height);
+      const height=(vo.get(id)?.g.position.y||0)*1000+item.h/2;
+      const center=new B(item.x/1000,height/1000,item.y/1000);
+      studioHandle("w","宽度",item.x+c*item.w/2,item.y+s*item.w/2,height,center);
+      studioHandle("d","进深",item.x-s*item.d/2,item.y+c*item.d/2,height,center);
     }
   }
   studioRenderEditBar(name?{kind,id,name,fields,dragging:!!studioDrag3D,error}:null);

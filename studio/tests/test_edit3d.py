@@ -33,6 +33,22 @@ for (let i=0;i<80;i++) {
 assert.equal(lt.fov,45);
 """)
 
+    def test_small_projected_sofa_keeps_its_centre_draggable(self):
+        self.run_js("""
+const lt={updateMatrixWorld(){}},ln={getBoundingClientRect:()=>({width:620,height:774})};
+const center={x:0,y:0,clone(){return this},project(){return this}};
+const point={x:7/310,y:0,z:-1,clone(){return this},applyMatrix4(){return this}};
+const dot={point,center,style:{setProperty(){}}};
+studioHandles.set("d",dot);
+studioProjectHandles();
+assert(parseFloat(dot.style.left)>=330);
+assert.equal(parseFloat(dot.style.top),387);
+// After zooming in the handle follows its real attachment point.
+point.x=60/310;
+studioProjectHandles();
+assert.equal(parseFloat(dot.style.left),370);
+""")
+
     def test_saved_event_and_camera_changes(self):
         self.run_js("""
 const listeners={},w0=(type,handler)=>listeners[type]=handler;

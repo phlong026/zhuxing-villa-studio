@@ -98,6 +98,45 @@ const post=new fe(new tt(1,1,1),C());
 post.position.set(.5,.5,2.5);Jn.add(post);kt.updateMatrixWorld(true);
 assert.equal(pick(.5,.5),null); // uneditable foreground structure blocks picking
 post.visible=false;expect(pick(.5,.5),"furn","sofa");
+// Fading the nearest wall keeps it editable except over real furniture.
+const front=cn.children.find(node=>node.userData.studioWallId==="front");
+front.userData.studioFaded=true;
+const core=cn.children.find(node=>node.userData.core);
+core.visible=false; // the renderer hides the shared lining during a cutaway
+sofa.position.z=-2;kt.updateMatrixWorld(true);
+const through=expect(pick(.5,.5),"furn","sofa");
+assert.ok(Math.abs(through.z+1.5)<1e-5); // use the seat surface as the drag plane
+expect(pick(3,.5),"wall","front");
+expect(pick(2,1.6),"opening","win");
+event.altKey=true;
+expect(pick(.5,.5),"wall","front");
+event.altKey=false;
+const inner=new fe(new tt(1,2,.2),C());
+inner.position.set(.5,1,-1);inner.userData.studioWallId="inner";
+cn.add(inner);kt.updateMatrixWorld(true);
+expect(pick(.5,.5),"wall","front"); // solid second wall stops the ray
+inner.userData.studioFaded=true;
+expect(pick(.5,.5),"furn","sofa");
+const chair=seat.clone();
+chair.userData.fid="chair";chair.position.set(.5,.5,-1.8);
+Yn.add(chair);kt.updateMatrixWorld(true);
+expect(pick(.5,.5),"furn","chair"); // closest item behind two faded walls
+chair.visible=false;
+delete inner.userData.studioWallId;delete inner.userData.studioFaded;
+expect(pick(.5,.5),"wall","front"); // untagged column blocks the hidden seat
+cn.remove(inner);
+sofa.position.set(2,1.5,-2);kt.updateMatrixWorld(true);
+expect(pick(2,1.6),"furn","sofa");
+event.altKey=true;expect(pick(2,1.6),"opening","win");event.altKey=false;
+delete front.userData.studioFaded;
+expect(pick(2,1.6),"opening","win"); // naturally transparent glass still selectable
+sofa.position.x=4.23;kt.updateMatrixWorld(true);
+expect(pick(4.23,1.6),"opening","entry");
+front.userData.studioFaded=true;
+expect(pick(4.23,1.6),"furn","sofa");
+sofa.position.z=0;kt.updateMatrixWorld(true);
+expect(pick(4.23,0,true),"opening","entry"); // top view always keeps the lintel
+sofa.visible=false;
 for(const type of ["bay","slideWindow","floorWindow","glassWall","window"]){
   win.type=type;build();expect(pick(1.8,1.6),"opening","win");
 }

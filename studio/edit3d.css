@@ -49,6 +49,11 @@
   border:2px solid white; border-radius:50%; background:#0569ef; cursor:grab;
   box-shadow:0 0 0 1px #045ac7,0 2px 6px #09357055; touch-action:none
 }
+.studio-handle::before {
+  content:""; position:absolute; top:50%; left:50%; width:var(--leader,0);
+  border-top:1.5px solid #0569ef; transform-origin:0 0; transform:rotate(var(--angle,0deg));
+  pointer-events:none
+}
 .studio-handle::after { content:""; position:absolute; inset:-5px }
 .studio-handle:hover { background:#074da7; box-shadow:0 0 0 4px #1684ff40 }
 .studio-sizing .studio-handle,.studio-sizing #studioEditBar { display:none }

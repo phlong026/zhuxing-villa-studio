@@ -62,6 +62,7 @@ requestAnimationFrame(()=>{
   try {
     qT();
     studioBindEdit3D();
+    studioBindOcclusion();
     zt.addEventListener("start",()=>{studioManual=true;});
     k.view="split";
     Vo(jo());
@@ -174,6 +175,26 @@ def _comparison(js: str) -> str:
     return js
 
 
+def _occlusion(js: str) -> str:
+    # Invalidate on geometry changes and door animation, then update once
+    # before drawing. Never carry temporary materials into a rebuild or export.
+    hooks = {
+        'function Qs(){if(!L0)return;gB(),TS()':
+            'function Qs(){if(!L0)return;studioResetOcclusion();gB(),TS()',
+        'va(Yn),Fr=!0,t6()': 'studioFadeDirty=!0,va(Yn),Fr=!0,t6()',
+        'Ia(n.s,N0.get(e)?1:0,t,n.w)&&X8(n)':
+            'Ia(n.s,N0.get(e)?1:0,t,n.w)&&(studioFadeDirty=!0,X8(n))',
+        'mS(),bB(),sB(kt,lt.position)': 'studioUpdateOcclusion(),mS(),bB(),sB(kt,lt.position)',
+        'G2++,t6()': 'G2++,studioResetOcclusion(),t6()',
+        'function NS(){return studioExportPNG()}': 'function NS(){return studioSolidSnapshot()}',
+    }
+    for original, updated in hooks.items():
+        if js.count(original) != 1:
+            raise ValueError(f"上游三维透明墙适配点发生变化 {original}")
+        js = js.replace(original, updated)
+    return js
+
+
 def adapt(html: str, *, debug: bool = False) -> str:
     """Apply the studio defaults to the output of scripts/build.py."""
     before, _, body = html.partition(_MODULE)
@@ -197,7 +218,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
     )
     js = js.replace("opacity:.5,visible:!1,locked:!0", "opacity:.38,visible:!1,locked:!0")
     js = _camera(js)
-    js = adapt_pick(adapt_selection(_comparison(js)))
+    js = _occlusion(adapt_pick(adapt_selection(_comparison(js))))
     down = 'if(t.target!==ln||ys)return;'
     if js.count(down) != 1:
         raise ValueError("上游三维手势适配点发生变化")
@@ -206,7 +227,7 @@ def adapt(html: str, *, debug: bool = False) -> str:
                     'ln.style.cursor=(studioEditable3D()?studioPick3D(t):ef(t,he.active))?')
     # The same geometry is used for edits, previews and checks on the real plan.
     modules = ("sizing-openings.js", "sizing.js", "sizing-editor.js",
-               "transform3d.js", "edit3d-bar.js", "edit3d.js")
+               "transform3d.js", "edit3d-bar.js", "edit3d.js", "occlusion.js")
     controls = "\n".join(Path(__file__).with_name(name).read_text(encoding="utf-8") for name in modules)
     js = js.replace("function GS(){", controls+"\nfunction GS(){")
     js = js.replace("function au(t){", "function au(t){if(studioSession||studioDrag3D)return false;")
@@ -224,6 +245,13 @@ def adapt(html: str, *, debug: bool = False) -> str:
         '<button data-cam="top"><svg class="i" viewBox="0 0 24 24">'
         '<path d="M3 3h18v18H3zM3 12h11M14 3v18"/></svg>正俯视</button>'
         '<button data-cam="fp">', 1)
+    after = after.replace(
+        '<button class="iconbtn" id="lightBtn"',
+        '<button class="btn glass" id="studioAutoFade" aria-pressed="true" '
+        'title="自动淡化挡住家具的墙。按住 Option 或 Alt 可优先选前面的墙、门窗。">'
+        '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h11v14H3z" stroke-dasharray="3 2"/>'
+        '<path d="M10 4h11v14h-4M10 4v2"/></svg>自动透墙</button>'
+        '<button class="iconbtn" id="lightBtn"', 1)
     if debug:
         js = js.replace('window.__designer={', 'window.__designer={studioPick3D,')
         js = js.replace('location.search.includes("debug")&&(window.__designer=', 'true&&(window.__designer=')

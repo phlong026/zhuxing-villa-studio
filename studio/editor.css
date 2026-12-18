@@ -50,3 +50,6 @@ body.show-tools:not(.studio-sizing) #leftPanel{display:flex!important;flex-direc
 #reviewOriginal[data-peek=true]{background:var(--accent);color:white}
 @container (max-width:560px){#reviewLegend{gap:5px;width:275px}.review-colors,.review-options{width:100%;justify-content:space-between;gap:4px}}
 @container (max-width:295px){#reviewLegend{font-size:11px;padding:5px;top:6px;max-width:calc(100% - 12px)}#reviewOpacity{width:clamp(35px,19cqw,55px)}#reviewOriginal{padding:3px}.review-colors span::before{width:10px}.review-colors span,.review-options label{gap:3px}}
+#studioAutoFade { gap:5px; white-space:nowrap }
+#studioAutoFade[aria-pressed=true]:enabled { color:#09664f; background:#e2f4ed; border-color:#a3d7c7 }
+#studioAutoFade:disabled { opacity:.48; cursor:default }

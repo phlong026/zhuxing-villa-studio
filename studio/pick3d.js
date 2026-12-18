@@ -11,23 +11,30 @@ function studioPick3D(event) {
   Nl.setFromCamera(Of(event), lt);
   const roots = [cn, Jn, Yn];
   if (W0.visible) roots.push(W0);
-  // Keep the closest visible hit, including transparent panes. The selection
-  // overlay is a sibling of these groups and never participates in picking.
+  // Keep the nearest faded surface as a fallback. Only furniture can win
+  // through it, and the drag must start on the furniture's own hit point.
+  let foreground = null;
   for (const hit of Nl.intersectObjects(roots, true)) {
     if (!cm(hit)) continue;
     const {object, point} = hit;
     const material = Array.isArray(object.material)
       ? object.material[hit.face?.materialIndex] : object.material;
     if (material?.visible === false || (material?.transparent && material.opacity === 0)) continue;
+    let surface = null, faded = false;
     for (let node = object; node; node = node.parent) {
       const data = node.userData;
-      const opening = data.studioOpeningId ?? (studioTop ? data.studioCapOpeningId : null);
-      if (opening != null) return {kind:"opening", id:opening, point};
-      if (data.studioWallId != null) return {kind:"wall", id:data.studioWallId, point};
       if (data.fid != null) return {kind:"furn", id:data.fid, point};
+      const opening = data.studioOpeningId ?? (studioTop ? data.studioCapOpeningId : null);
+      if (opening != null) surface = {kind:"opening", id:opening, point};
+      if (data.studioWallId != null) {
+        surface ??= {kind:"wall", id:data.studioWallId, point};
+        faded = data.studioFaded;
+        break;
+      }
     }
-    // A visible beam or column must not select a piece of furniture behind it.
-    return null;
+    // Untagged beams, columns and ordinary glazing still block the ray.
+    foreground ??= surface;
+    if (!faded || studioTop || event.altKey) return foreground;
   }
-  return null;
+  return foreground;
 }
